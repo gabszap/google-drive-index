@@ -1,5 +1,5 @@
 // Redesigned by telegram.dog/TheFirstSpeedster at https://www.npmjs.com/package/@googledrive/index which was written by someone else, credits are given on Source Page.
-// v2.3.7
+// v2.4.0
 
 // ============================================================================
 // FILE TYPE CONSTANTS - Centralized file extension mappings
@@ -326,10 +326,11 @@ function nav(path) {
     const search_text = model.is_search_page ? (model.q || '') : '';
     const search_bar = `
 </ul>
-<form class="d-flex" method="get" action="/${cur}:search">
+<form class="d-flex me-2" method="get" action="/${cur}:search">
 <input class="form-control me-2" name="q" type="search" placeholder="Search" aria-label="Search" value="${search_text}" required>
-<button class="btn ${UI.search_button_class}" onclick="if($('#search_bar_form>input').val()) $('#search_bar_form').submit();" type="submit">Search</button>
+<button class="btn ${UI.search_button_class}" type="submit">Search</button>
 </form>
+<button id="theme-toggle" class="btn btn-sm btn-outline-secondary ms-1" onclick="toggleTheme()" title="Toggle dark/light mode">&#9788;</button>
 </div>
 </div>
 </nav>
@@ -343,6 +344,23 @@ function nav(path) {
 
     $('#nav').html(html);
 }
+
+// ── Dark mode ──────────────────────────────────────────────────────────────────
+function applyTheme(mode) {
+    document.documentElement.setAttribute('data-bs-theme', mode);
+    const btn = document.getElementById('theme-toggle');
+    if (btn) btn.textContent = mode === 'dark' ? '\u2600' : '\u263D';
+}
+function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-bs-theme') || 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('gdi-theme', next);
+    applyTheme(next);
+}
+(function initTheme() {
+    const saved = localStorage.getItem('gdi-theme') || 'dark';
+    applyTheme(saved);
+}());
 
 // Sleep Function to Retry API Calls
 function sleep(milliseconds) {
@@ -413,7 +431,6 @@ function requestListPath(path, params, resultCallback, authErrorCallback, retrie
                 }
             });
     }
-    console.log("Performing Request again");
     performRequest();
 }
 
@@ -477,7 +494,6 @@ function requestSearch(params, resultCallback, retries = 3) {
 
 // Render file list
 function list(path, id = '', fallback = false) {
-    console.log(id);
     let containerContent = `<div class="container">${UI.fixed_header ?'<br>': ''}
     <div id="update"></div>
     <div id="head_md" style="display:none; padding: 20px 20px;"></div>
@@ -496,7 +512,7 @@ function list(path, id = '', fallback = false) {
           <li class="breadcrumb-item"><a href="/">Home</a></li>`;
 
     const navfulllink = window.location.pathname;
-    const navarray = navfulllink.trim('/').split('/');
+    const navarray = trimChar(navfulllink, '/').split('/');
     let currentPath = '/';
 
     if (navarray.length > 1) {
@@ -520,6 +536,14 @@ function list(path, id = '', fallback = false) {
     containerContent += `</ol>
     </nav>
   </div>
+  <div id="folder-filter-wrap" class="mb-2">
+    <input id="folder-filter" class="form-control form-control-sm" type="search" placeholder="Filter files..." autocomplete="off">
+  </div>
+  <div id="list-header" class="list-group-item d-flex align-items-center py-1 small text-muted" style="border-bottom:1px solid rgba(128,128,128,.2);">
+    <span class="flex-grow-1 gdi-sort-header" data-sort="name">Name</span>
+    <span class="gdi-sort-header me-3" style="min-width:80px;text-align:right;" data-sort="size">Size</span>
+    <span class="gdi-sort-header" style="min-width:130px;text-align:right;" data-sort="date">Modified</span>
+  </div>
   <div id="list" class="list-group text-break"></div>
   <div class="${UI.file_count_alert_class} text-center d-none" role="alert" id="count"><span class="number text-center"></span> | <span class="totalsize text-center"></span></div>
   <div id="readme_md" style="display:none; padding: 20px 20px;"></div>
@@ -534,7 +558,6 @@ function list(path, id = '', fallback = false) {
     $('#head_md').hide().html('');
 
     function handleSuccessResult(res, path, prevReqParams) {
-        console.log(res, path, prevReqParams);
         $('#list')
             .data('nextPageToken', res['nextPageToken'])
             .data('curPageIndex', res['curPageIndex']);
@@ -551,7 +574,6 @@ function list(path, id = '', fallback = false) {
                 append_files_to_list(path, res['data']['files']);
             }
         } else {
-            console.log('doing something...');
             if (fallback) {
                 append_files_to_fallback_list(path, res['data']['files']);
             } else {
@@ -575,7 +597,6 @@ function list(path, id = '', fallback = false) {
 
                         const $list = $('#list');
                         if (fallback) {
-                            console.log('fallback inside handleSuccessResult');
                             requestListPath(path, {
                                     id: id,
                                     password: prevReqParams['password'],
@@ -606,7 +627,6 @@ function list(path, id = '', fallback = false) {
     }
 
     if (fallback) {
-        console.log('fallback inside list');
         requestListPath(path, {
                 id: id,
                 password: password
@@ -614,7 +634,6 @@ function list(path, id = '', fallback = false) {
             handleSuccessResult,
             null, null, fallback = true);
     } else {
-        console.log("handling this");
         requestListPath(path, {
                 password: password
             },
@@ -686,9 +705,71 @@ function askPassword(path) {
  * @param path
  * @param files request result
  */
+
+// ── Folder filter ─────────────────────────────────────────────────────────────
+let _folderFilterBound = false;
+function initFolderFilter() {
+    const input = document.getElementById('folder-filter');
+    if (!input || _folderFilterBound) return;
+    _folderFilterBound = true;
+    input.addEventListener('input', function() {
+        const q = this.value.toLowerCase();
+        const items = document.querySelectorAll('#list .list-group-item');
+        let shown = 0;
+        items.forEach(el => {
+            const name = (el.dataset.name || el.textContent).toLowerCase();
+            const visible = !q || name.includes(q);
+            el.style.display = visible ? '' : 'none';
+            if (visible) shown++;
+        });
+    });
+}
+
+// ── Column sorting ────────────────────────────────────────────────────────────
+let _sortState = { col: null, dir: 1 };
+function initColumnSort() {
+    const headers = document.querySelectorAll('#list-header .gdi-sort-header');
+    headers.forEach(header => {
+        header.addEventListener('click', function() {
+            const col = this.dataset.sort;
+            if (_sortState.col === col) {
+                _sortState.dir *= -1;
+            } else {
+                _sortState.col = col;
+                _sortState.dir = 1;
+            }
+            headers.forEach(h => h.classList.remove('asc', 'desc'));
+            this.classList.add(_sortState.dir === 1 ? 'asc' : 'desc');
+            sessionStorage.setItem('gdi-sort', JSON.stringify(_sortState));
+            sortFileList(col, _sortState.dir);
+        });
+    });
+    // Restore sort from session
+    try {
+        const saved = JSON.parse(sessionStorage.getItem('gdi-sort'));
+        if (saved && saved.col) { _sortState = saved; }
+    } catch(_) {}
+}
+
+function sortFileList(col, dir) {
+    const $list = $('#list');
+    const items = $list.children('.list-group-item').toArray();
+    items.sort((a, b) => {
+        const av = ($(a).data(col) || $(a).data('name') || '').toString().toLowerCase();
+        const bv = ($(b).data(col) || $(b).data('name') || '').toString().toLowerCase();
+        if (col === 'size') {
+            return dir * ((parseFloat($(a).data('bytes')) || 0) - (parseFloat($(b).data('bytes')) || 0));
+        }
+        if (col === 'date') {
+            return dir * (new Date($(a).data('date')) - new Date($(b).data('date')));
+        }
+        return dir * av.localeCompare(bv);
+    });
+    items.forEach(el => $list.append(el));
+}
+
 function append_files_to_fallback_list(path, files) {
     try {
-        console.log('append_files_to_fallback_list');
         const $list = $('#list');
         // Is it the last page of data?
         const is_lastpage_loaded = null === $list.data('nextPageToken');
@@ -804,7 +885,7 @@ function append_files_to_fallback_list(path, files) {
             }
         }
     } catch (e) {
-        console.log(e);
+        console.error(e);
     }
 }
 
@@ -830,9 +911,10 @@ function append_files_to_list(path, files) {
         item['modifiedTime'] = utc2delhi(item['modifiedTime']);
         // replace / with %2F
         if (item['mimeType'] == 'application/vnd.google-apps.folder') {
-            html += `<a href="${p}" style="color: ${UI.folder_text_color};" class="countitems list-group-item list-group-item-action"> ${folder_icon} ${item.name} ${UI.display_time ? `<span class="badge bg-info float-end"> ` + item['modifiedTime'] + ` </span>` : ``}</a>`;
+            html += `<a href="${p}" style="color: ${UI.folder_text_color};" class="countitems list-group-item list-group-item-action gdi-file-item" data-name="${item.name.toLowerCase()}" data-date="${item['modifiedTime'] || ''}"> ${folder_icon} ${item.name} ${UI.display_time ? `<span class="badge bg-info float-end"> ` + item['modifiedTime'] + ` </span>` : ``}</a>`;
         } else {
-            totalsize = totalsize + Number(item.size);
+            const rawSize = Number(item.size);
+            totalsize = totalsize + rawSize;
             item['size'] = formatFileSize(item['size']);
             is_file = true;
             const epn = item.name;
@@ -853,18 +935,15 @@ function append_files_to_list(path, files) {
                 });
             }
             const ext = item.fileExtension;
-            console.log(ext);
-            //if ("|html|php|css|go|java|js|json|txt|sh|md|mp4|webm|avi|bmp|jpg|jpeg|png|gif|m4a|mp3|flac|wav|ogg|mpg|mpeg|mkv|rm|rmvb|mov|wmv|asf|ts|flv|pdf|".indexOf(`|${ext}|`) >= 0) {
-            //targetFiles.push(filepath);
             pn += "?a=view";
             c += " view";
-            //}
-            html += `<div class="list-group-item list-group-item-action">${UI.allow_selecting_files ? '<input class="form-check-input" style="margin-top: 0.3em;margin-right: 0.5em;" type="checkbox" value="'+link+'" id="flexCheckDefault">' : ''}`;
+            const copyBtn = `<button class="btn btn-sm gdi-copy-btn float-end ms-1" onclick="copyShareUrl('${window.location.origin + pn}')" title="Copy link"><i class="bi bi-link-45deg"></i></button>`;
+            html += `<div class="list-group-item list-group-item-action gdi-file-item" data-name="${item.name.toLowerCase()}" data-bytes="${rawSize}" data-date="${item['modifiedTime'] || ''}">${UI.allow_selecting_files ? '<input class="form-check-input" style="margin-top: 0.3em;margin-right: 0.5em;" type="checkbox" value="'+link+'" id="flexCheckDefault">' : ''}`;
 
             // Use centralized getFileIcon helper
             html += getFileIcon(ext);
 
-            html += ` <a class="countitems size_items list-group-item-action" style="text-decoration: none; color: ${UI.css_a_tag_color};" href="${pn}">${item.name}</a>${UI.display_download ? `<a href="${link}"><svg class="float-end"width="25px" style="margin-left: 8px;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"> <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"></path> <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"></path> </svg></a>` : ``}${UI.display_size ? `<span class="badge bg-primary float-end"> ` + item['size'] + ` </span>` : ``}${UI.display_time ? ` <span class="badge bg-info float-end"> ` + item['modifiedTime'] + ` </span>` : ``}</div>`;
+            html += ` <a class="countitems size_items list-group-item-action" style="text-decoration: none; color: ${UI.css_a_tag_color};" href="${pn}">${item.name}</a>${copyBtn}${UI.display_download ? `<a href="${link}"><svg class="float-end"width="25px" style="margin-left: 8px;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"> <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"></path> <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"></path> </svg></a>` : ``}${UI.display_size ? `<span class="badge bg-primary float-end"> ` + item['size'] + ` </span>` : ``}${UI.display_time ? ` <span class="badge bg-info float-end"> ` + item['modifiedTime'] + ` </span>` : ``}</div>`;
         }
     }
     if (is_file && UI.allow_selecting_files) {
@@ -910,6 +989,10 @@ function append_files_to_list(path, files) {
 
     // When it is page 1, remove the horizontal loading bar
     $list.html(($list.data('curPageIndex') == '0' ? '' : $list.html()) + html);
+    // Initialize folder filter and column sort when list is ready
+    _folderFilterBound = false;
+    initFolderFilter();
+    initColumnSort();
     // When it is the last page, count and display the total number of items
     if (is_lastpage_loaded) {
         const total_size = formatFileSize(totalsize) || '0 Bytes';
@@ -1145,7 +1228,7 @@ function append_search_result_to_list(files) {
             }
         }
     } catch (e) {
-        console.log(e);
+        console.error(e);
     }
 }
 
@@ -1186,8 +1269,6 @@ function onSearchResultItemClick(file_id, can_preview) {
             $('#modal-body-space').html(content);
         })
         .catch(function(error) {
-            console.log(error);
-            const link = "";
             title = `Fallback Method`;
             $('#SearchModelLabel').html(title);
             content = `<a class="btn btn-info" href="/fallback?id=${file_id}&${can_preview ? 'a=view' : ''}">Open</a> <a class="btn btn-secondary" href="/fallback?id=${file_id}&${can_preview ? 'a=view' : ''}" target="_blank">Open in New Tab</a>`;
@@ -1228,54 +1309,10 @@ async function fallback(id, type) {
                 return response.json();
             })
             .then(function(obj) {
-                console.log(obj);
-                const mimeType = obj.mimeType;
-                const fileExtension = obj.fileExtension;
-                const code = ["php", "css", "go", "java", "js", "json", "txt", "sh", "md", "html", "xml", "py", "rb", "c", "cpp", "h", "hpp"];
-                const video = ["mp4", "webm", "avi", "mpg", "mpeg", "mkv", "rm", "rmvb", "mov", "wmv", "asf", "ts", "flv", "3gp", "m4v"];
-                const audio = ["mp3", "flac", "wav", "ogg", "m4a", "aac", "wma", "alac"];
-                const image = ["bmp", "jpg", "jpeg", "png", "gif", "svg", "tiff", "ico"];
-                const pdf = ["pdf"];
-                if (mimeType === "application/vnd.google-apps.folder") {
-                    window.location.href = window.location.pathname + "/";
-                } else if (fileExtension) {
-                    const name = obj.name;
-                    const encoded_name = encodeURIComponent(name);
-                    const size = formatFileSize(obj.size);
-                    const url = UI.second_domain_for_dl ? UI.downloaddomain + obj.link : window.location.origin + obj.link;
-                    const file_id = obj.id;
-                    if (mimeType.includes("video") || video.includes(fileExtension)) {
-                        const poster = obj.thumbnailLink ? obj.thumbnailLink.replace("s220", "s0") : UI.poster;
-                        file_video(name, encoded_name, size, poster, url, mimeType, file_id, cookie_folder_id);
-                    } else if (mimeType.includes("audio") || audio.includes(fileExtension)) {
-                        file_audio(name, encoded_name, size, url, file_id, cookie_folder_id);
-                    } else if (mimeType.includes("image") || image.includes(fileExtension)) {
-                        file_image(name, encoded_name, size, url, file_id, cookie_folder_id);
-                    } else if (mimeType.includes("pdf") || pdf.includes(fileExtension)) {
-                        file_pdf(name, encoded_name, size, url, file_id, cookie_folder_id);
-                    } else if (code.includes(fileExtension)) {
-                        file_code(name, encoded_name, size, url, file_id, cookie_folder_id);
-                    } else {
-                        file_others(name, encoded_name, size, url, file_id, cookie_folder_id);
-                    }
-                }
+                dispatchFileView(obj, cookie_folder_id);
             })
             .catch(function(error) {
-                const content = `
-          <div class="container"><br>
-          <div class="card text-center">
-            <div class="card-body text-center">
-              <div class="${UI.file_view_alert_class}" id="file_details" role="alert"><b>404.</b> That’s an error. ` + error + `</div>
-            </div>
-            <p>The requested URL was not found on this server. That’s all we know.</p>
-            <div class="card-text text-center">
-              <div class="btn-group text-center">
-                <a href="/" type="button" class="btn btn-primary">Homepage</a>
-              </div>
-            </div><br>
-          </div>
-        </div>`;
-                $("#content").html(content);
+                $("#content").html(renderErrorCard(error));
             });
     } else { // is a folder id
         return list(id, true);
@@ -1303,284 +1340,74 @@ async function file(path) {
             return response.json();
         })
         .then(function(obj) {
-            console.log(obj);
-            const mimeType = obj.mimeType;
-            const fileExtension = obj.fileExtension;
-            const code = ["php", "css", "go", "java", "js", "json", "txt", "sh", "md", "html", "xml", "py", "rb", "c", "cpp", "h", "hpp"];
-            const video = ["mp4", "webm", "avi", "mpg", "mpeg", "mkv", "rm", "rmvb", "mov", "wmv", "asf", "ts", "flv", "3gp", "m4v"];
-            const audio = ["mp3", "flac", "wav", "ogg", "m4a", "aac", "wma", "alac"];
-            const image = ["bmp", "jpg", "jpeg", "png", "gif", "svg", "tiff", "ico"];
-            const pdf = ["pdf"];
-            if (mimeType === "application/vnd.google-apps.folder") {
-                window.location.href = window.location.pathname + "/";
-            } else if (fileExtension) {
-                const name = obj.name;
-                const encoded_name = encodeURIComponent(name);
-                const size = formatFileSize(obj.size);
-                const url = UI.second_domain_for_dl ? UI.downloaddomain + obj.link : window.location.origin + obj.link;
-                const file_id = obj.id;
-                if (mimeType.includes("video") || video.includes(fileExtension)) {
-                    const poster = obj.thumbnailLink ? obj.thumbnailLink.replace("s220", "s0") : UI.poster;
-                    file_video(name, encoded_name, size, poster, url, mimeType, file_id, cookie_folder_id);
-                } else if (mimeType.includes("audio") || audio.includes(fileExtension)) {
-                    file_audio(name, encoded_name, size, url, file_id, cookie_folder_id);
-                } else if (mimeType.includes("image") || image.includes(fileExtension)) {
-                    file_image(name, encoded_name, size, url, file_id, cookie_folder_id);
-                } else if (mimeType.includes("pdf") || pdf.includes(fileExtension)) {
-                    file_pdf(name, encoded_name, size, url, file_id, cookie_folder_id);
-                } else if (code.includes(fileExtension)) {
-                    file_code(name, encoded_name, size, url, file_id, cookie_folder_id);
-                } else {
-                    file_others(name, encoded_name, size, url, file_id, cookie_folder_id);
-                }
-            }
+            dispatchFileView(obj, cookie_folder_id);
         })
         .catch(function(error) {
-            const content = `
-          <div class="container"><br>
-          <div class="card text-center">
-            <div class="card-body text-center">
-              <div class="${UI.file_view_alert_class}" id="file_details" role="alert"><b>404.</b> That’s an error. ` + error + `</div>
-            </div>
-            <p>The requested URL was not found on this server. That’s all we know.</p>
-            <div class="card-text text-center">
-              <div class="btn-group text-center">
-                <a href="/" type="button" class="btn btn-primary">Homepage</a>
-              </div>
-            </div><br>
-          </div>
-        </div>`;
-            $("#content").html(content);
+            $("#content").html(renderErrorCard(error));
         });
 }
-// Document display |zip|.exe/others direct downloads
-function file_others(name, encoded_name, size, url, file_id, cookie_folder_id) {
-    // Split the file path into parts
-    const path = window.location.pathname;
-    const pathParts = path.split('/');
-    // Generate the navigation based on path parts
-    let navigation = '';
-    let new_path = '';
-    for (let i = 0; i < pathParts.length; i++) {
-        let part = pathParts[i];
-        if (i == pathParts.length - 1) {
-            new_path += part + '?a=view';
-        } else {
-            new_path += part + '/';
-        }
-        if (part.length > 15) {
-            part = decodeURIComponent(part);
-            part = part.substring(0, 10) + '...';
-        }
-        if (part == '') {
-            part = 'Home';
-        }
-        navigation += '<a href="' + new_path + '" class="breadcrumb-item">' + part + '</a>';
-    }
+// ── Shared file-view helpers ──────────────────────────────────────────────────
 
-    // Add the container and card elements
-    const content = `
-    <div class="container"><br>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-          ${navigation}
-        </ol>
-      </nav>
-            <div class="card text-center">
-            <div class="card-body text-center">
-              <div class="${UI.file_view_alert_class}" id="file_details" role="alert">${name}<br>${size}</div>
-            </div>
-            <div class="card-body">
-            <div class="input-group mb-4">
-              <input type="text" class="form-control" id="dlurl" value="${url}" readonly>
-            </div>
-            <div class="card-text text-center">
-            <div class="btn-group text-center">
-                <a href="${url}" type="button" class="btn btn-primary">Download</a>
-                <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                  <span class="sr-only"></span>
-                </button>
-                <div class="dropdown-menu">
-                  <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Free)</a>
-                  <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.adm.lite/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Lite)</a>
-                  <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.plus/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM+ (Plus)</a>
-                </div>
-            </div>
-            </div>
-            <br></div>`;
-    $("#content").html(content);
+/**
+ * Route a file metadata object to the correct preview handler.
+ * Used by both fallback() and file() to avoid duplication.
+ */
+function dispatchFileView(obj, cookie_folder_id) {
+    const mimeType = obj.mimeType;
+    const ext = obj.fileExtension;
+    if (mimeType === 'application/vnd.google-apps.folder') {
+        window.location.href = window.location.pathname + '/';
+        return;
+    }
+    if (!ext && !mimeType) return;
+    const name = obj.name;
+    const encoded_name = encodeURIComponent(name);
+    const size = formatFileSize(obj.size);
+    const url = UI.second_domain_for_dl ? UI.downloaddomain + obj.link : window.location.origin + obj.link;
+    const file_id = obj.id;
+
+    if (FILE_TYPES.video.includes(ext) || (mimeType && mimeType.includes('video'))) {
+        const poster = obj.thumbnailLink ? obj.thumbnailLink.replace('s220', 's0') : UI.poster;
+        file_video(name, encoded_name, size, poster, url, mimeType, file_id, cookie_folder_id);
+    } else if (FILE_TYPES.audio.includes(ext) || (mimeType && mimeType.includes('audio'))) {
+        file_audio(name, encoded_name, size, url, file_id, cookie_folder_id);
+    } else if (FILE_TYPES.image.includes(ext) || (mimeType && mimeType.includes('image'))) {
+        file_image(name, encoded_name, size, url, file_id, cookie_folder_id);
+    } else if (ext === 'pdf' || (mimeType && mimeType.includes('pdf'))) {
+        file_pdf(name, encoded_name, size, url, file_id, cookie_folder_id);
+    } else if (FILE_TYPES.code.includes(ext)) {
+        file_code(name, encoded_name, size, obj.size, url, ext, file_id, cookie_folder_id);
+    } else {
+        file_others(name, encoded_name, size, url, file_id, cookie_folder_id);
+    }
 }
 
-function file_code(name, encoded_name, size, bytes, url, ext, file_id, cookie_folder_id) {
-    const type = {
-        "html": "html",
-        "php": "php",
-        "css": "css",
-        "go": "golang",
-        "java": "java",
-        "js": "javascript",
-        "json": "json",
-        "txt": "Text",
-        "sh": "sh",
-        "md": "Markdown",
-    };
-
-    // Split the file path into parts
-    const path = window.location.pathname;
-    const pathParts = path.split('/');
-    // Generate the navigation based on path parts
-    let navigation = '';
-    let new_path = '';
-    for (let i = 0; i < pathParts.length; i++) {
-        let part = pathParts[i];
-        if (i == pathParts.length - 1) {
-            new_path += part + '?a=view';
-        } else {
-            new_path += part + '/';
-        }
-        if (part.length > 15) {
-            part = decodeURIComponent(part);
-            part = part.substring(0, 10) + '...';
-        }
-        if (part == '') {
-            part = 'Home';
-        }
-        navigation += '<a href="' + new_path + '" class="breadcrumb-item">' + part + '</a>';
-    }
-
-    // Add the container and card elements
-    const content = `
-    <div class="container"><br>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-          ${navigation}
-        </ol>
-      </nav>
+/**
+ * Render a standardised error card HTML string.
+ */
+function renderErrorCard(error) {
+    return `<div class="container mt-3">
       <div class="card text-center">
-        <div class="card-body text-center">
-          <div class="${UI.file_view_alert_class}" id="file_details" role="alert">${name}<br>${size}</div>
+        <div class="card-body">
+          <div class="${UI.file_view_alert_class}" role="alert"><b>Error.</b> ${error}</div>
         </div>
-        <div id="code_spinner"></div>` +
-        (UI.second_domain_for_dl ? `` : `<pre class="line-numbers language-markup" data-src="plugins/line-numbers/index.html" data-start="-5" style="white-space: pre-wrap; counter-reset: linenumber -6;" data-src-status="loaded" tabindex="0"><code id="editor"></code></pre>`) +
-        `<div class="card-body">
-          <div class="input-group mb-4">
-            <input type="text" class="form-control" id="dlurl" value="${url}" readonly>
-          </div>
-          <div class="card-text text-center">
-            <div class="btn-group text-center">
-              <a href="${url}" type="button" class="btn btn-primary">Download</a>
-              <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <span class="sr-only"></span>
-              </button>
-              <div class="dropdown-menu">
-                <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Free)</a>
-                <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.adm.lite/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Lite)</a>
-                <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.plus/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM+ (Plus)</a>
-              </div>
-            </div>
-          </div>
-          <br>
+        <p class="card-text">The requested resource could not be loaded.</p>
+        <div class="card-body">
+          <a href="/" class="btn btn-primary">Homepage</a>
         </div>
       </div>
     </div>`;
-
-    $('#content').html(content);
-    const spinner = '<div class="d-flex justify-content-center"><div class="spinner-border m-5" role="status"><span class="sr-only"></span></div></div>';
-    $("#code_spinner").html(spinner);
-    if (bytes <= 1024 * 1024 * 2) {
-        $.get(url, function(data) {
-            $('#editor').html($('<div/>').text(data).html());
-            $("#code_spinner").html("");
-            let code_type = "Text";
-            if (type[ext] != undefined) {
-                code_type = type[ext];
-            }
-        });
-    } else {
-        $("#code_spinner").html("");
-        $('#editor').html(`<div class="${UI.file_view_alert_class}" id="file_details" role="alert">File size is too large to preview, Max Limit is 2 MB</div>`);
-    }
 }
 
-
-
-// Document display video |mp4|webm|avi|
-function file_video(name, encoded_name, size, poster, url, mimeType, file_id, cookie_folder_id) {
+/**
+ * Render the download / open-in-app button group HTML.
+ * @param {string} url         - Download URL
+ * @param {string} encoded_name - URL-encoded filename
+ * @param {object} opts        - { showMedia: bool } — include media player intents
+ */
+function renderDownloadButtons(url, encoded_name, opts = {}) {
     const url_base64 = btoa(url);
-    // Split the file path into parts
-    const path = window.location.pathname;
-    const pathParts = path.split('/');
-    // Generate the navigation based on path parts
-    let navigation = '';
-    let new_path = '';
-    for (let i = 0; i < pathParts.length; i++) {
-        let part = pathParts[i];
-        if (i == pathParts.length - 1) {
-            new_path += part + '?a=view';
-        } else {
-            new_path += part + '/';
-        }
-        if (part.length > 15) {
-            part = decodeURIComponent(part);
-            part = part.substring(0, 10) + '...';
-        }
-        if (part == '') {
-            part = 'Home';
-        }
-        navigation += '<a href="' + new_path + '" class="breadcrumb-item">' + part + '</a>';
-    }
-    let player;
-    let player_js = '';
-    let player_css = '';
-    if (!UI.disable_player) {
-        if (player_config.player == "plyr") {
-            player = `<video id="player" playsinline controls data-poster="${poster}">
-      <source src="${url}" type="video/mp4" />
-      <source src="${url}" type="video/webm" />
-        </video>`;
-            player_js = 'https://cdn.plyr.io/' + player_config.plyr_io_version + '/plyr.polyfilled.js';
-            player_css = 'https://cdn.plyr.io/' + player_config.plyr_io_version + '/plyr.css';
-        } else if (player_config.player == "videojs") {
-            player = `<video id="vplayer" poster="${poster}" muted=true class="video-js vjs-default-skin" controls preload="auto" width="100%" height="100%" data-setup='{"fluid": true}' style="--plyr-captions-text-color: #ffffff;--plyr-captions-background: #000000;">
-      <source src="${url}" type="video/mp4" />
-      <source src="${url}" type="video/webm" />
-      <source src="${url}" type="video/avi" />
-    </video>`;
-            player_js = 'https://vjs.zencdn.net/' + player_config.videojs_version + '/video.js';
-            player_css = 'https://vjs.zencdn.net/' + player_config.videojs_version + '/video-js.css';
-        } else if (player_config.player == "dplayer") {
-            player = `<div id="player-container"></div>`;
-            player_js = 'https://cdn.jsdelivr.net/npm/dplayer/dist/DPlayer.min.js';
-            player_css = 'https://cdn.jsdelivr.net/npm/dplayer/dist/DPlayer.min.css';
-        } else if (player_config.player == "jwplayer") {
-            player = `<div id="player"></div>`;
-            player_js = 'https://content.jwplatform.com/libraries/IDzF9Zmk.js';
-            player_css = '';
-        }
-    }
-    // Add the container and card elements
-    const content = `
-    <div class="container text-center"><br>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-          ${navigation}
-        </ol>
-      </nav>
-      <div class="card text-center">
-        <div class="text-center">
-          <div class="${UI.file_view_alert_class}" id="file_details" role="alert">${name}<br>${size}</div>${player}</div>
-        </br>
-        ${UI.disable_video_download ? `` : `
-          <div class="card-body">
-          <div class="input-group mb-4">
-          <input type="text" class="form-control" id="dlurl" value="${url}" readonly>
-          </div>
-          <div class="btn-group text-center">
-              <a href="${url}" type="button" class="btn btn-primary">Download</a>
-              <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-              <span class="sr-only"></span>
-              </button>
-              <div class="dropdown-menu">
+    const mediaItems = opts.showMedia ? `
               <a class="dropdown-item" href="iina://weblink?url=${url}">IINA</a>
               <a class="dropdown-item" href="potplayer://${url}">PotPlayer</a>
               <a class="dropdown-item" href="vlc://${url}">VLC Mobile</a>
@@ -1589,295 +1416,412 @@ function file_video(name, encoded_name, size, poster, url, mimeType, file_id, co
               <a class="dropdown-item" href="intent://${url}#Intent;type=video/any;package=is.xyz.mpv;scheme=https;end;">mpv-android</a>
               <a class="dropdown-item" href="mpv://${url_base64}">mpv x64</a>
               <a class="dropdown-item" href="intent:${url}#Intent;package=com.mxtech.videoplayer.ad;S.title=${encoded_name};end">MX Player (Free)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;package=com.mxtech.videoplayer.pro;S.title=${encoded_name};end">MX Player (Pro)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Free)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.adm.lite/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Lite)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.plus/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM+ (Plus)</a>
-              </div>
-          </div>          
-          </div>
-          </div>
-          `}
+              <a class="dropdown-item" href="intent:${url}#Intent;package=com.mxtech.videoplayer.pro;S.title=${encoded_name};end">MX Player (Pro)</a>` : '';
+    return `<div class="input-group mb-4">
+        <input type="text" class="form-control" id="dlurl" value="${url}" readonly>
+        <button class="btn btn-outline-secondary" type="button" onclick="copyShareUrl('${url}')" title="Copy link"><i class="bi bi-clipboard"></i></button>
       </div>
-    </div>
-  `;
+      <div class="btn-group text-center">
+        <a href="${url}" type="button" class="btn btn-primary"><i class="bi bi-download me-1"></i>Download</a>
+        <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false"><span class="visually-hidden">More options</span></button>
+        <ul class="dropdown-menu">
+          ${mediaItems}
+          <li><a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Free)</a></li>
+          <li><a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.adm.lite/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Lite)</a></li>
+          <li><a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.plus/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM+ (Plus)</a></li>
+        </ul>
+      </div>`;
+}
+
+/**
+ * Copy a URL to the clipboard and show a brief toast notification.
+ */
+function copyShareUrl(url) {
+    navigator.clipboard.writeText(url).then(() => showToast('Link copied!')).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Link copied!');
+    });
+}
+
+/**
+ * Show a brief Bootstrap toast message.
+ */
+function showToast(message) {
+    let container = document.getElementById('gdi-toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'gdi-toast-container';
+        container.className = 'position-fixed bottom-0 end-0 p-3';
+        container.style.zIndex = '1100';
+        document.body.appendChild(container);
+    }
+    const id = 'toast-' + Date.now();
+    container.insertAdjacentHTML('beforeend', `
+      <div id="${id}" class="toast align-items-center text-bg-dark border-0" role="alert" aria-live="assertive">
+        <div class="d-flex">
+          <div class="toast-body">${message}</div>
+          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+      </div>`);
+    const el = document.getElementById(id);
+    const toast = new bootstrap.Toast(el, { delay: 2500 });
+    toast.show();
+    el.addEventListener('hidden.bs.toast', () => el.remove());
+}
+
+// Document display |zip|.exe/others direct downloads
+function file_others(name, encoded_name, size, url, file_id, cookie_folder_id) {
+    const navigation = generateBreadcrumb(window.location.pathname);
+    const content = `
+    <div class="container mt-3">
+      <nav aria-label="breadcrumb"><ol class="breadcrumb">${navigation}</ol></nav>
+      <div class="card text-center">
+        <div class="card-body">
+          <div class="${UI.file_view_alert_class}" role="alert">${name}<br>${size}</div>
+        </div>
+        <div class="card-body">
+          ${renderDownloadButtons(url, encoded_name)}
+          <br>
+        </div>
+      </div>
+    </div>`;
     $("#content").html(content);
+}
 
-    // Load Video.js and initialize the player
-    const videoJsScript = document.createElement('script');
-    videoJsScript.src = player_js;
-    videoJsScript.onload = function() {
-        // Video.js is loaded, initialize the player
-        if (player_config.player == "plyr") {
-            const player = new Plyr('#player');
-        } else if (player_config.player == "videojs") {
-            const player = new videojs('vplayer');
-        } else if (player_config.player == "dplayer") {
-            const dp = new DPlayer({
-                container: document.getElementById('player-container'),
-                screenshot: true,
-                video: {
-                    url: url,
-                    pic: poster,
-                    thumbnails: poster,
-                },
+function file_code(name, encoded_name, size, bytes, url, ext, file_id, cookie_folder_id) {
+    const navigation = generateBreadcrumb(window.location.pathname);
+    const content = `
+    <div class="container mt-3">
+      <nav aria-label="breadcrumb"><ol class="breadcrumb">${navigation}</ol></nav>
+      <div class="card text-center">
+        <div class="card-body">
+          <div class="${UI.file_view_alert_class}" role="alert">${name}<br>${size}</div>
+        </div>
+        <div id="code_spinner"></div>
+        ${UI.second_domain_for_dl ? '' : '<pre style="white-space:pre-wrap;text-align:left;padding:1rem;"><code id="editor"></code></pre>'}
+        <div class="card-body">
+          ${renderDownloadButtons(url, encoded_name)}
+          <br>
+        </div>
+      </div>
+    </div>`;
+
+    $('#content').html(content);
+    if (!UI.second_domain_for_dl) {
+        $('#code_spinner').html('<div class="d-flex justify-content-center"><div class="spinner-border m-5" role="status"></div></div>');
+        if (bytes <= 1024 * 1024 * 2) {
+            $.get(url, function(data) {
+                $('#editor').html($('<div/>').text(data).html());
+                $('#code_spinner').html('');
             });
-        } else if (player_config.player == "jwplayer") {
-            jwplayer("player").setup({
-                file: url,
-                type: mimeType,
-                autostart: false,
-                image: poster,
-                width: "100%",
-                aspectratio: "16:9",
-                title: name,
-                description: "Powered by Google Drive Index",
-                tracks: [{
-                    file: url,
-                    kind: "captions",
-                    label: "Default",
-                    "default": true,
-                }],
-                captions: {
-                    color: "#f3f378",
-                    fontSize: 14,
-                    backgroundOpacity: 50,
-                    edgeStyle: "raised",
-                },
-            });
+        } else {
+            $('#code_spinner').html('');
+            $('#editor').html(`<div class="${UI.file_view_alert_class}" role="alert">File too large to preview (max 2 MB)</div>`);
         }
-
-    };
-    document.head.appendChild(videoJsScript);
-
-    const videoJsStylesheet = document.createElement('link');
-    videoJsStylesheet.href = player_css;
-    videoJsStylesheet.rel = 'stylesheet';
-    document.head.appendChild(videoJsStylesheet);
+    }
 }
 
 
-// File display Audio |mp3|flac|m4a|wav|ogg|
-function file_audio(name, encoded_name, size, url, file_id, cookie_folder_id) {
-    const url_base64 = btoa(url);
-    // Split the file path into parts
-    const path = window.location.pathname;
-    const pathParts = path.split('/');
-    // Generate the navigation based on path parts
-    let navigation = '';
-    let new_path = '';
-    for (let i = 0; i < pathParts.length; i++) {
-        let part = pathParts[i];
-        if (i == pathParts.length - 1) {
-            new_path += part + '?a=view';
-        } else {
-            new_path += part + '/';
+
+// Document display video |mp4|webm|avi|
+function file_video(name, encoded_name, size, poster, url, mimeType, file_id, cookie_folder_id, subtitles) {
+    subtitles = subtitles || [];
+    const navigation = generateBreadcrumb(window.location.pathname);
+    let playerHtml = '';
+    let player_js = '';
+    let player_css = '';
+
+    // Detect HLS/DASH
+    const isHLS = url.includes('.m3u8') || mimeType === 'application/x-mpegURL';
+
+    if (!UI.disable_player) {
+        if (player_config.player === 'plyr') {
+            playerHtml = `<video id="player" playsinline controls data-poster="${poster}">
+              <source src="${url}" type="${isHLS ? 'application/x-mpegURL' : 'video/mp4'}">
+              ${subtitles.map(s => `<track kind="subtitles" src="${s.url}" label="${s.label}" default>`).join('')}
+            </video>`;
+            player_js = 'https://cdn.plyr.io/' + player_config.plyr_io_version + '/plyr.polyfilled.js';
+            player_css = 'https://cdn.plyr.io/' + player_config.plyr_io_version + '/plyr.css';
+        } else if (player_config.player === 'videojs') {
+            playerHtml = `<video id="vplayer" poster="${poster}" muted class="video-js vjs-default-skin vjs-big-play-centered" controls preload="auto" width="100%" height="100%" data-setup='{"fluid":true}'>
+              <source src="${url}" type="${isHLS ? 'application/x-mpegURL' : 'video/mp4'}">
+              <source src="${url}" type="video/webm">
+              ${subtitles.map(s => `<track kind="subtitles" src="${s.url}" label="${s.label}" default>`).join('')}
+            </video>`;
+            player_js = 'https://vjs.zencdn.net/' + player_config.videojs_version + '/video.js';
+            player_css = 'https://vjs.zencdn.net/' + player_config.videojs_version + '/video-js.css';
+        } else if (player_config.player === 'dplayer') {
+            playerHtml = `<div id="player-container"></div>`;
+            player_js = 'https://cdn.jsdelivr.net/npm/dplayer/dist/DPlayer.min.js';
+            player_css = 'https://cdn.jsdelivr.net/npm/dplayer/dist/DPlayer.min.css';
+        } else if (player_config.player === 'jwplayer') {
+            playerHtml = `<div id="player"></div>`;
+            player_js = 'https://content.jwplatform.com/libraries/IDzF9Zmk.js';
         }
-        if (part.length > 15) {
-            part = decodeURIComponent(part);
-            part = part.substring(0, 10) + '...';
-        }
-        if (part == '') {
-            part = 'Home';
-        }
-        navigation += '<a href="' + new_path + '" class="breadcrumb-item">' + part + '</a>';
     }
 
-    // Add the container and card elements
     const content = `
-    <div class="container text-center"><br>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-          ${navigation}
-        </ol>
-      </nav>
+    <div class="container mt-3">
+      <nav aria-label="breadcrumb"><ol class="breadcrumb">${navigation}</ol></nav>
       <div class="card text-center">
-        <div class="text-center">
-          <div class="${UI.file_view_alert_class}" id="file_details" role="alert">${name}<br>${size}</div>
-          ${UI.disable_player ? `` : `
-          <video id="aplayer" poster="${UI.audioposter}" muted=true class="video-js vjs-default-skin" controls preload="auto" width="100%" height="100%" data-setup='{"fluid": true}' style="--plyr-captions-text-color: #ffffff;--plyr-captions-background: #000000;">
-            <source src="${url}" type="audio/mpeg" />
-            <source src="${url}" type="audio/ogg" />
-            <source src="${url}" type="audio/wav" />
-          </video>`}
+        <div class="card-body">
+          <div class="${UI.file_view_alert_class}" role="alert">${name}<br>${size}</div>
+          <div class="gdi-player-wrap">${playerHtml}</div>
         </div>
-        </br>
-        ${UI.disable_audio_download ? `` : `
-          <div class="card-body">
-          <div class="input-group mb-4">
-          <input type="text" class="form-control" id="dlurl" value="${url}" readonly>
-          </div>
-          <div class="btn-group text-center">
-              <a href="${url}" type="button" class="btn btn-primary">Download</a>
-              <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-              <span class="sr-only"></span>
-              </button>
-              <div class="dropdown-menu">
-              <a class="dropdown-item" href="iina://weblink?url=${url}">IINA</a>
-              <a class="dropdown-item" href="potplayer://${url}">PotPlayer</a>
-              <a class="dropdown-item" href="vlc://${url}">VLC Mobile</a>
-              <a class="dropdown-item" href="${url}">VLC Desktop</a>
-              <a class="dropdown-item" href="nplayer-${url}">nPlayer</a>
-              <a class="dropdown-item" href="intent://${url}#Intent;type=audio/any;package=is.xyz.mpv;scheme=https;end;">mpv-android</a>
-              <a class="dropdown-item" href="mpv://${url_base64}">mpv x64</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;package=com.mxtech.videoplayer.ad;S.title=${encoded_name};end">MX Player (Free)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;package=com.mxtech.videoplayer.pro;S.title=${encoded_name};end">MX Player (Pro)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Free)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.adm.lite/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Lite)</a>
-              <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.plus/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM+ (Plus)</a>
-              </div>
-          </div>
+        ${UI.disable_video_download ? '' : `
+        <div class="card-body">
+          ${renderDownloadButtons(url, encoded_name, { showMedia: true })}
           <br>
-          </div>
-          </div>
-          `}
+        </div>`}
       </div>
-    </div>
-  `;
+    </div>`;
     $("#content").html(content);
 
-    // Load Video.js and initialize the player
-    const videoJsScript = document.createElement('script');
-    videoJsScript.src = 'https://vjs.zencdn.net/' + UI.videojs_version + '/video.min.js';
-    videoJsScript.onload = function() {
-        // Video.js is loaded, initialize the player
-        const player = videojs('aplayer');
-    };
-    document.head.appendChild(videoJsScript);
+    // Load player CSS
+    if (player_css) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = player_css;
+        document.head.appendChild(link);
+    }
 
-    const videoJsStylesheet = document.createElement('link');
-    videoJsStylesheet.href = 'https://vjs.zencdn.net/' + UI.videojs_version + '/video-js.css';
-    videoJsStylesheet.rel = 'stylesheet';
-    document.head.appendChild(videoJsStylesheet);
+    // Load player JS then init
+    if (player_js) {
+        const script = document.createElement('script');
+        script.src = player_js;
+        script.onload = function() {
+            if (player_config.player === 'plyr') {
+                new Plyr('#player', { keyboard: { focused: true, global: true } });
+            } else if (player_config.player === 'videojs') {
+                const vjsPlayer = videojs('vplayer', {
+                    playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2],
+                    controlBar: { pictureInPictureToggle: true }
+                });
+                // Hotkeys: space=pause, f=fullscreen, m=mute, arrows=seek/vol
+                vjsPlayer.ready(function() {
+                    this.el().addEventListener('keydown', function(e) {
+                        if (e.target.tagName === 'INPUT') return;
+                        if (e.key === ' ') { e.preventDefault(); vjsPlayer.paused() ? vjsPlayer.play() : vjsPlayer.pause(); }
+                        else if (e.key === 'f') vjsPlayer.isFullscreen() ? vjsPlayer.exitFullscreen() : vjsPlayer.requestFullscreen();
+                        else if (e.key === 'm') vjsPlayer.muted(!vjsPlayer.muted());
+                        else if (e.key === 'ArrowRight') vjsPlayer.currentTime(vjsPlayer.currentTime() + 10);
+                        else if (e.key === 'ArrowLeft') vjsPlayer.currentTime(Math.max(0, vjsPlayer.currentTime() - 10));
+                        else if (e.key === 'ArrowUp') vjsPlayer.volume(Math.min(1, vjsPlayer.volume() + 0.1));
+                        else if (e.key === 'ArrowDown') vjsPlayer.volume(Math.max(0, vjsPlayer.volume() - 0.1));
+                    });
+                });
+            } else if (player_config.player === 'dplayer') {
+                new DPlayer({
+                    container: document.getElementById('player-container'),
+                    screenshot: true,
+                    video: { url, pic: poster, type: isHLS ? 'hls' : 'auto' },
+                    subtitle: subtitles.length ? { url: subtitles[0].url, type: 'webvtt' } : undefined,
+                });
+            } else if (player_config.player === 'jwplayer') {
+                jwplayer('player').setup({
+                    file: url, type: mimeType, autostart: false, image: poster,
+                    width: '100%', aspectratio: '16:9', title: name,
+                    description: 'Powered by Google Drive Index',
+                    tracks: subtitles.map(s => ({ file: s.url, kind: 'captions', label: s.label, default: true })),
+                    captions: { color: '#f3f378', fontSize: 14, backgroundOpacity: 50, edgeStyle: 'raised' },
+                });
+            }
+        };
+        document.head.appendChild(script);
+    }
+}
+
+
+// File display Audio |mp3|flac|m4a|wav|ogg| — uses APlayer for a proper audio experience
+function file_audio(name, encoded_name, size, url, file_id, cookie_folder_id, playlist) {
+    playlist = playlist || [{ name, url, cover: UI.audioposter }];
+    const navigation = generateBreadcrumb(window.location.pathname);
+
+    const content = `
+    <div class="container mt-3">
+      <nav aria-label="breadcrumb"><ol class="breadcrumb">${navigation}</ol></nav>
+      <div class="card text-center">
+        <div class="card-body">
+          <div class="${UI.file_view_alert_class}" role="alert">${name}<br>${size}</div>
+          ${UI.disable_player ? '' : '<div id="aplayer-container" style="max-width:680px;margin:0 auto;"></div>'}
+        </div>
+        ${UI.disable_audio_download ? '' : `
+        <div class="card-body">
+          ${renderDownloadButtons(url, encoded_name, { showMedia: true })}
+          <br>
+        </div>`}
+      </div>
+    </div>`;
+    $("#content").html(content);
+
+    if (UI.disable_player) return;
+
+    // Load APlayer CSS
+    const aplCss = document.createElement('link');
+    aplCss.rel = 'stylesheet';
+    aplCss.href = 'https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css';
+    document.head.appendChild(aplCss);
+
+    // Load APlayer JS then init
+    const aplJs = document.createElement('script');
+    aplJs.src = 'https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js';
+    aplJs.onload = function() {
+        new APlayer({
+            container: document.getElementById('aplayer-container'),
+            mini: false,
+            autoplay: false,
+            theme: '#b7daff',
+            loop: 'all',
+            order: 'list',
+            preload: 'auto',
+            volume: 0.7,
+            listFolded: false,
+            audio: playlist,
+        });
+    };
+    document.head.appendChild(aplJs);
+
+    // Optionally try to load sibling audio files to build a playlist
+    // (worker returns them via the parent folder listing)
+    if (playlist.length <= 1) {
+        const parentPath = window.location.pathname.split('/').slice(0, -1).join('/') + '/';
+        requestListPath(parentPath, {}, function(res) {
+            if (!res || !res.data || !res.data.files) return;
+            const audioFiles = res.data.files.filter(f => FILE_TYPES.audio.includes(f.fileExtension));
+            if (audioFiles.length > 1) {
+                const fullPlaylist = audioFiles.map(f => ({
+                    name: f.name,
+                    url: UI.second_domain_for_dl ? UI.downloaddomain + f.link : window.location.origin + f.link,
+                    cover: UI.audioposter,
+                }));
+                // Reinit APlayer with full playlist
+                if (window._gdiAPlayer) window._gdiAPlayer.destroy();
+                window._gdiAPlayer = new APlayer({
+                    container: document.getElementById('aplayer-container'),
+                    mini: false, loop: 'all', order: 'list', preload: 'auto', volume: 0.7,
+                    audio: fullPlaylist,
+                });
+                // Seek to the current track
+                const currentIdx = fullPlaylist.findIndex(f => f.url === url);
+                if (currentIdx > 0) window._gdiAPlayer.list.switch(currentIdx);
+            }
+        }, null);
+    }
 }
 
 
 
 // Document display pdf
+// Document display PDF — uses PDF.js canvas renderer (no Google Docs Viewer dependency)
 function file_pdf(name, encoded_name, size, url, file_id, cookie_folder_id) {
-    // Split the file path into parts
-    const path = window.location.pathname;
-    const pathParts = path.split('/');
-    // Generate the navigation based on path parts
-    let navigation = '';
-    let new_path = '';
-    for (let i = 0; i < pathParts.length; i++) {
-        let part = pathParts[i];
-        if (i == pathParts.length - 1) {
-            new_path += part + '?a=view';
-        } else {
-            new_path += part + '/';
+    const navigation = generateBreadcrumb(window.location.pathname);
+    const content = `
+    <div class="container mt-3">
+      <nav aria-label="breadcrumb"><ol class="breadcrumb">${navigation}</ol></nav>
+      <div class="card">
+        <div class="card-body text-center">
+          <div class="${UI.file_view_alert_class}" role="alert">${name}<br>${size}</div>
+          <div id="pdf-controls" class="my-2 d-flex flex-wrap align-items-center justify-content-center gap-2">
+            <button id="pdf-prev" class="btn btn-sm btn-secondary">&#8249; Prev</button>
+            <span>Page <span id="pdf-page-num">1</span> / <span id="pdf-page-count">?</span></span>
+            <button id="pdf-next" class="btn btn-sm btn-secondary">Next &#8250;</button>
+            <input id="pdf-zoom" type="range" min="50" max="200" value="100" style="width:120px;" title="Zoom">
+            <span id="pdf-zoom-val">100%</span>
+          </div>
+          <div id="pdf-spinner" class="d-flex justify-content-center my-4">
+            <div class="spinner-border ${UI.loading_spinner_class}" role="status"></div>
+          </div>
+          <canvas id="pdf-canvas" style="max-width:100%;"></canvas>
+        </div>
+        <div class="card-body">
+          ${renderDownloadButtons(url, encoded_name)}
+          <br>
+        </div>
+      </div>
+    </div>`;
+    $("#content").html(content);
+
+    let pdfDoc = null;
+    let currentPage = 1;
+    let scale = 1.0;
+
+    function initPdfViewer() {
+        const canvas = document.getElementById('pdf-canvas');
+        const ctx = canvas.getContext('2d');
+
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.9.155/legacy/build/pdf.worker.min.js';
+
+        function renderPage(num) {
+            pdfDoc.getPage(num).then(function(page) {
+                const viewport = page.getViewport({ scale });
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                page.render({ canvasContext: ctx, viewport }).promise.then(function() {
+                    $('#pdf-spinner').hide();
+                });
+                document.getElementById('pdf-page-num').textContent = num;
+            });
         }
-        if (part.length > 15) {
-            part = decodeURIComponent(part);
-            part = part.substring(0, 10) + '...';
-        }
-        if (part == '') {
-            part = 'Home';
-        }
-        navigation += '<a href="' + new_path + '" class="breadcrumb-item">' + part + '</a>';
+
+        pdfjsLib.getDocument(url).promise.then(function(pdf) {
+            pdfDoc = pdf;
+            document.getElementById('pdf-page-count').textContent = pdf.numPages;
+            renderPage(currentPage);
+        }).catch(function(err) {
+            $('#pdf-spinner').html(`<div class="alert alert-danger">Could not load PDF: ${err.message}</div>`);
+        });
+
+        document.getElementById('pdf-prev').addEventListener('click', function() {
+            if (currentPage > 1) { currentPage--; renderPage(currentPage); }
+        });
+        document.getElementById('pdf-next').addEventListener('click', function() {
+            if (pdfDoc && currentPage < pdfDoc.numPages) { currentPage++; renderPage(currentPage); }
+        });
+        document.getElementById('pdf-zoom').addEventListener('input', function() {
+            scale = parseInt(this.value) / 100;
+            document.getElementById('pdf-zoom-val').textContent = this.value + '%';
+            renderPage(currentPage);
+        });
     }
 
-    // Add the container and card elements
-    const content = `
-    <div class="container text-center"><br>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-          ${navigation}
-        </ol>
-      </nav>
-    <div class="card">
-    <div class="card-body text-center">
-    <div class="${UI.file_view_alert_class}" id="file_details" role="alert">${name}<br>${size}</div>
-    <div>
-    </div><br>
-    <iframe src="https://docs.google.com/gview?url=${encodeURIComponent(url)}&embedded=true" style="width:100%; height:500px;" frameborder="0"></iframe>
-    </div>
-    <div class="card-body">
-    <div class="input-group mb-4">
-    <input type="text" class="form-control" id="dlurl" value="${url}" readonly>
-    </div>
-    <div class="card-text text-center">
-    <div class="btn-group text-center">
-        <a href="${url}" type="button" class="btn btn-primary">Download</a>
-        <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-            <span class="sr-only"></span>
-        </button>
-        <div class="dropdown-menu">
-            <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Free)</a>
-            <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.adm.lite/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Lite)</a>
-            <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.plus/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM+ (Plus)</a>
-        </div>
-    </div>
-    </div>
-    <br>
-    
-    </div>
-    </div>
-    </div>  
-  `;
-    $("#content").html(content);
+    if (typeof pdfjsLib !== 'undefined') {
+        initPdfViewer();
+    } else {
+        const pdfScript = document.createElement('script');
+        pdfScript.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.9.155/legacy/build/pdf.min.js';
+        pdfScript.onload = initPdfViewer;
+        pdfScript.onerror = function() {
+            $('#pdf-spinner').html('<div class="alert alert-danger">Failed to load PDF viewer.</div>');
+        };
+        document.head.appendChild(pdfScript);
+    }
 }
 
 // image display
 function file_image(name, encoded_name, size, url, file_id, cookie_folder_id) {
-    // Split the file path into parts
-    const path = window.location.pathname;
-    const pathParts = path.split('/');
-    // Generate the navigation based on path parts
-    let navigation = '';
-    let new_path = '';
-    for (let i = 0; i < pathParts.length; i++) {
-        let part = pathParts[i];
-        if (i == pathParts.length - 1) {
-            new_path += part + '?a=view';
-        } else {
-            new_path += part + '/';
-        }
-        if (part.length > 15) {
-            part = decodeURIComponent(part);
-            part = part.substring(0, 10) + '...';
-        }
-        if (part == '') {
-            part = 'Home';
-        }
-        navigation += '<a href="' + new_path + '" class="breadcrumb-item">' + part + '</a>';
-    }
-
-    // Add the container and card elements // wait until image is loaded and then hide spinner
+    const navigation = generateBreadcrumb(window.location.pathname);
+    const dlButtons = renderDownloadButtons(url, encoded_name);
     const content = `
     <div class="container text-center"><br>
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-          ${navigation}
-        </ol>
-      </nav>
+      <nav aria-label="breadcrumb"><ol class="breadcrumb">${navigation}</ol></nav>
       <div class="card">
         <div class="card-body text-center">
           <div class="${UI.file_view_alert_class}" id="file_details" role="alert">${name}<br>${size}</div>
-          <img src="${url}" id="load_image" width="100%">
+          <img src="${url}" id="load_image" class="img-fluid" alt="${name}">
         </div>
         <div class="card-body">
-          <div class="input-group mb-4">
-            <div class="input-group-prepend">
-              <span class="input-group-text" id="">Full URL</span>
-            </div>
+          <div class="input-group mb-3">
+            <span class="input-group-text">Full URL</span>
             <input type="text" class="form-control" id="dlurl" value="${url}" readonly>
+            <button class="btn btn-outline-secondary gdi-copy-btn" type="button"
+              onclick="copyShareUrl('${url}')" title="Copy URL">&#x2398;</button>
           </div>
-          <div class="card-text text-center">
-            <div class="btn-group text-center">
-              <a href="${url}" type="button" class="btn btn-primary">Download</a>
-              <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <span class="sr-only"></span>
-              </button>
-              <div class="dropdown-menu">
-                <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Free)</a>
-                <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.adm.lite/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM (Lite)</a>
-                <a class="dropdown-item" href="intent:${url}#Intent;component=idm.internet.download.manager.plus/idm.internet.download.manager.Downloader;S.title=${encoded_name};end">1DM+ (Plus)</a>
-              </div>
-            </div>
-          </div>
-          <br>
+          ${dlButtons}
         </div>
       </div>
     </div>
@@ -1885,22 +1829,13 @@ function file_image(name, encoded_name, size, url, file_id, cookie_folder_id) {
     $('#content').html(content);
 }
 
-// Time conversion
-function utc2delhi(utc_datetime) {
-    // Convert UTC datetime to local Delhi time
-    const utcDate = new Date(utc_datetime);
-    const delhiDate = new Date(utcDate.getTime() + 5.5 * 60 * 60 * 1000);
-
-    // Format the Delhi date and time
-    const year = delhiDate.getFullYear();
-    const month = ('0' + (delhiDate.getMonth() + 1)).slice(-2);
-    const date = ('0' + delhiDate.getDate()).slice(-2);
-    const hour = ('0' + delhiDate.getHours()).slice(-2);
-    const minute = ('0' + delhiDate.getMinutes()).slice(-2);
-    const second = ('0' + delhiDate.getSeconds()).slice(-2);
-
-    return `${date}-${month}-${year} ${hour}:${minute}:${second}`;
+// Time conversion — uses browser locale and timezone
+function formatDateTime(utc_datetime) {
+    if (!utc_datetime) return '';
+    return new Date(utc_datetime).toLocaleString();
 }
+// Alias kept so callers don't need updating all at once
+const utc2delhi = formatDateTime;
 
 
 // bytes adaptive conversion to KB, MB, GB
@@ -1924,12 +1859,11 @@ function formatFileSize(bytes) {
 }
 
 
-String.prototype.trim = function(char) {
-    if (char) {
-        return this.replace(new RegExp('^\\' + char + '+|\\' + char + '+$', 'g'), '');
-    }
-    return this.replace(/^\s+|\s+$/g, '');
-};
+// Trim a specific character from both ends of a string (standalone, does NOT override built-in .trim())
+function trimChar(str, char) {
+    if (!char) return str.trim();
+    return str.replace(new RegExp('^\\' + char + '+|\\' + char + '+$', 'g'), '');
+}
 
 
 // README.md HEAD.md support
@@ -1946,20 +1880,11 @@ window.onpopstate = function() {
 
 $(function() {
     init();
+    // Embed mode: hide navbar and footer
+    if (new URLSearchParams(window.location.search).get('embed') === '1') {
+        document.body.classList.add('embed-mode');
+    }
     const path = window.location.pathname;
-    /*$("body").on("click", '.folder', function () {
-        var url = $(this).attr('href');
-        history.pushState(null, null, url);
-        render(url);
-        return false;
-    });
-    $("body").on("click", '.view', function () {
-        var url = $(this).attr('href');
-        history.pushState(null, null, url);
-        render(url);
-        return false;
-    });*/
-
     render(path);
 });
 

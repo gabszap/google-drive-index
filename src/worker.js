@@ -1,5 +1,5 @@
 // Software: GDI-JS
-// Version: 2.3.7
+// Version: 2.4.0
 // Author: Parveen Bhadoo
 // Website: https://gdi.js.org
 
@@ -15,9 +15,9 @@ const blocked_region = ['']; // add regional codes seperated by comma, eg. ['IN'
 const blocked_asn = []; // add ASN numbers from http://www.bgplookingglass.com/list-of-autonomous-system-numbers, eg. [16509, 12345]
 const authConfig = {
   "siteName": "Google Drive Index", // Website name
-  "client_id": "", // Client id from Google Cloud Console
-  "client_secret": "", // Client Secret from Google Cloud Console
-  "refresh_token": "", // Authorize token
+  "client_id": "746239575955-c4d2o1ahg4ts6ahm3a5lh5lp9g8m15h4.apps.googleusercontent.com", // Client id from Google Cloud Console
+  "client_secret": "REDACTED_GOOGLE_OAUTH_TOKEN", // Client Secret from Google Cloud Console
+  "refresh_token": "REDACTED_GOOGLE_OAUTH_TOKEN", // Authorize token
   "service_account": false, // true if you're using Service Account instead of user account
   "service_account_json": randomserviceaccount, // don't touch this one
   "files_list_page_size": 100,
@@ -51,7 +51,7 @@ const authConfig = {
   ],
   "roots": [
     {
-      "id": "",
+      "id": "0AI96FDDLWPh5Uk9PVA",
       "name": "00-MUST-HAVE",
       "protect_file_link": false
   },
@@ -59,17 +59,19 @@ const authConfig = {
 };
 const crypto_base_key = "3225f86e99e205347b4310e437253bfd"; // Example 256 bit key used, generate your own.
 const hmac_base_key = "4d1fbf294186b82d74fff2494c04012364200263d6a36123db0bd08d6be1423c"; // Example 256 bit key used, generate your own.
-const encrypt_iv = new Uint8Array([247, 254, 106, 195, 32, 148, 131, 244, 222, 133, 26, 182, 20, 138, 215, 81]); // Example 128 bit IV used, generate your own.
+// Static IV kept ONLY as a legacy fallback for links generated before v2.4.0.
+// New encryptions always use a random per-operation IV prepended to the ciphertext.
+const legacy_encrypt_iv = new Uint8Array([247, 254, 106, 195, 32, 148, 131, 244, 222, 133, 26, 182, 20, 138, 215, 81]);
 const uiConfig = {
   "theme": "darkly", // switch between themes, default set to slate, select from https://gitlab.com/GoogleDriveIndex/Google-Drive-Index
-  "version": "2.3.7", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
+  "version": "2.4.0", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
   // If you're using Image then set to true, If you want text then set it to false
   "logo_image": true, // true if you're using image link in next option.
   "logo_height": "", // only if logo_image is true
   "logo_width": "100px", // only if logo_image is true
-  "favicon": "https://cdn.jsdelivr.net/npm/@googledrive/index@2.2.3/images/favicon.ico",
+  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/favicon.ico",
   // if logo is true then link otherwise just text for name
-  "logo_link_name": "https://cdn.jsdelivr.net/npm/@googledrive/index@2.2.3/images/bhadoo-cloud-logo-white.svg",
+  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/bhadoo-cloud-logo-white.svg",
   "login_image": "https://i.imgur.com/5fHELJr.png", // Login page logo image
   "fixed_header": true, // If you want the footer to be flexible or fixed.
   "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
@@ -100,9 +102,10 @@ const uiConfig = {
   "disable_video_download": false, // Remove Download, Copy Button on Videos
   "allow_selecting_files": true, // Disable Selecting Files to Download in Bulk
   "second_domain_for_dl": false, // If you want to display other URL for Downloading to protect your main domain.
-  "poster": "https://cdn.jsdelivr.net/npm/@googledrive/index@2.2.3/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
-  "audioposter": "https://cdn.jsdelivr.net/npm/@googledrive/index@2.2.3/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
-  "jsdelivr_cdn_src": "https://cdn.jsdelivr.net/npm/@googledrive/index", // If Project is Forked, then enter your GitHub repo
+  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
+  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
+  "disable_audio_download": false, // Set this to true to hide download button on audio player
+  "jsdelivr_cdn_src": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN", // CDN repo base URL (GitHub via jsDelivr)
   "render_head_md": true, // Render Head.md
   "render_readme_md": true, // Render Readme.md
   "unauthorized_owner_link": "https://telegram.dog/Telegram", // Unauthorized Error Page Link to Owner
@@ -113,7 +116,7 @@ const uiConfig = {
 
 const player_config = {
   "player": "videojs", // videojs || plyr || dplayer || jwplayer
-  "videojs_version": "8.3.0", // Change videojs version in future when needed.
+  "videojs_version": "8.12.0", // Change videojs version in future when needed.
   "plyr_io_version": "3.7.8",
   "jwplayer_version": "8.16.2"
 };
@@ -123,7 +126,7 @@ const gds = [];
 const drive_list = authConfig.roots.map(it => it.id);
 let app_js_file;
 if (environment === 'production') {
-  app_js_file = uiConfig.jsdelivr_cdn_src + '@' + uiConfig.version + '/src/app.min.js';
+  app_js_file = uiConfig.jsdelivr_cdn_src + '@v' + uiConfig.version + '/src/app.min.js';
 } else if (environment === 'development') {
   app_js_file = '/app.js';
 } else if (environment === 'local') {
@@ -139,8 +142,10 @@ function html(current_drive_order = 0, model = {}) {
   <title>${authConfig.siteName}</title>
   <meta name="robots" content="noindex" />
   <link rel="icon" href="${uiConfig.favicon}">
-  <style>
-  .navbar-brand {font-family: Cinemathic Visualation;font-size: 30px;}.footer-text {font-family: Cinemathic Visualation;font-size: 40px;}a {color:white;}p {color:white;} .logo_new {font-family: Cinemathic Visualation;font-size: 50px;color:white;} .loading {position: fixed;z-index: 999;height: 2em;width: 2em;overflow: show;margin: auto;top: 0;left: 0;bottom: 0;right: 0;}.loading:before {content: '';display: block;position: fixed;top: 0;left: 0;width: 100%;height: 100%;background: radial-gradient(rgba(20, 20, 20,.8), rgba(0, 0, 0, .8));background: -webkit-radial-gradient(rgba(20, 20, 20,.8), rgba(0, 0, 0,.8));}.loading:not(:required) {font: 0/0 a;color: transparent;text-shadow: none;background-color: transparent;border: 0;}.loading:not(:required):after {content: '';display: block;font-size: 10px;width: 1em;height: 1em;margin-top: -0.5em;-webkit-animation: spinner 150ms infinite linear;-moz-animation: spinner 150ms infinite linear;-ms-animation: spinner 150ms infinite linear;-o-animation: spinner 150ms infinite linear;animation: spinner 150ms infinite linear;border-radius: 0.5em;-webkit-box-shadow: rgba(255,255,255, 0.75) 1.5em 0 0 0, rgba(255,255,255, 0.75) 1.1em 1.1em 0 0, rgba(255,255,255, 0.75) 0 1.5em 0 0, rgba(255,255,255, 0.75) -1.1em 1.1em 0 0, rgba(255,255,255, 0.75) -1.5em 0 0 0, rgba(255,255,255, 0.75) -1.1em -1.1em 0 0, rgba(255,255,255, 0.75) 0 -1.5em 0 0, rgba(255,255,255, 0.75) 1.1em -1.1em 0 0;box-shadow: rgba(255,255,255, 0.75) 1.5em 0 0 0, rgba(255,255,255, 0.75) 1.1em 1.1em 0 0, rgba(255,255,255, 0.75) 0 1.5em 0 0, rgba(255,255,255, 0.75) -1.1em 1.1em 0 0, rgba(255,255,255, 0.75) -1.5em 0 0 0, rgba(255,255,255, 0.75) -1.1em -1.1em 0 0, rgba(255,255,255, 0.75) 0 -1.5em 0 0, rgba(255,255,255, 0.75) 1.1em -1.1em 0 0;}@-webkit-keyframes spinner {0% {-webkit-transform: rotate(0deg);-moz-transform: rotate(0deg);-ms-transform: rotate(0deg);-o-transform: rotate(0deg);transform: rotate(0deg);}100% {-webkit-transform: rotate(360deg);-moz-transform: rotate(360deg);-ms-transform: rotate(360deg);-o-transform: rotate(360deg);transform: rotate(360deg);}}@-moz-keyframes spinner {0% {-webkit-transform: rotate(0deg);-moz-transform: rotate(0deg);-ms-transform: rotate(0deg);-o-transform: rotate(0deg);transform: rotate(0deg);}100% {-webkit-transform: rotate(360deg);-moz-transform: rotate(360deg);-ms-transform: rotate(360deg);-o-transform: rotate(360deg);transform: rotate(360deg);}}@-o-keyframes spinner {0% {-webkit-transform: rotate(0deg);-moz-transform: rotate(0deg);-ms-transform: rotate(0deg);-o-transform: rotate(0deg);transform: rotate(0deg);}100% {-webkit-transform: rotate(360deg);-moz-transform: rotate(360deg);-ms-transform: rotate(360deg);-o-transform: rotate(360deg);transform: rotate(360deg);}}@keyframes spinner {0% {-webkit-transform: rotate(0deg);-moz-transform: rotate(0deg);-ms-transform: rotate(0deg);-o-transform: rotate(0deg);transform: rotate(0deg);}100% {-webkit-transform: rotate(360deg);-moz-transform: rotate(360deg);-ms-transform: rotate(360deg);-o-transform: rotate(360deg);transform: rotate(360deg);}}	  </style>
+  <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/${uiConfig.theme}/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="${uiConfig.jsdelivr_cdn_src}@v${uiConfig.version}/assets/gdi.min.css">
+  <style>a{color:${uiConfig.css_a_tag_color};}p{color:${uiConfig.css_p_tag_color};}</style>
   <script>
   window.drive_names = JSON.parse('${JSON.stringify(authConfig.roots.map(it => it.name))}');
   window.MODEL = JSON.parse('${JSON.stringify(model)}');
@@ -148,17 +153,18 @@ function html(current_drive_order = 0, model = {}) {
   window.UI = JSON.parse('${JSON.stringify(uiConfig)}');
   window.player_config = JSON.parse('${JSON.stringify(player_config)}');
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
-  <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.0.0/dist/${uiConfig.theme}/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-  <style>a{color:${uiConfig.css_a_tag_color};}p{color:${uiConfig.css_p_tag_color};}</style>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
   <script src="${app_js_file}"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.12.313/build/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked@5.1.1/lib/marked.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js"></script>
 </head>
 <body>
 </body>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-p34f1UUtsS3wqzfto5wAAmdvj+osOnFyQFpp4Ua3gs/ZVWx6oOypYoCJhGGScy+8" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(function(){});
+  }
+  </script>
   </html>`;
 }
 
@@ -174,8 +180,9 @@ const homepage = `<!DOCTYPE html>
       window.drive_names = JSON.parse('${JSON.stringify(authConfig.roots.map(it => it.name))}');
       window.UI = JSON.parse('${JSON.stringify(uiConfig)}');
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
-    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.0.0/dist/${uiConfig.theme}/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/${uiConfig.theme}/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <style>a{color:${uiConfig.css_a_tag_color};}p{color:${uiConfig.css_p_tag_color};}</style>
    </head>
    <body>
@@ -245,201 +252,170 @@ const homepage = `<!DOCTYPE html>
      <footer class="footer mt-auto py-3 text-muted ${uiConfig.footer_style_class}" style="${uiConfig.fixed_footer ?'position: fixed; ': ''}left: 0; bottom: 0; width: 100%; color: white; z-index: 9999;${uiConfig.hide_footer ? ' display:none;': ' display:block;'}"> <div class="container" style="width: auto; padding: 0 10px;"> <p class="float-end"> <a href="#">Back to top</a> </p> ${uiConfig.credit ? '<p>Redesigned with <svg width="1em" height="1em" viewBox="0 0 16 16" class="bi bi-heart-fill" fill="red" xmlns="http://www.w3.org/2000/svg"> <path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314z" /> </svg> by <a href="https://www.npmjs.com/package/@googledrive/index" target="_blank">TheFirstSpeedster</a>, based on Open Source Softwares.</p>' : ''} <p>© ${uiConfig.copyright_year} - <a href=" ${uiConfig.company_link}" target="_blank"> ${uiConfig.company_name}</a>, All Rights Reserved.</p> </div> </footer>
     </div>
    </body>
-  <script src="${uiConfig.jsdelivr_cdn_src}@${uiConfig.version}/assets/homepage.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-p34f1UUtsS3wqzfto5wAAmdvj+osOnFyQFpp4Ua3gs/ZVWx6oOypYoCJhGGScy+8" crossorigin="anonymous"></script>
+  <script src="${uiConfig.jsdelivr_cdn_src}@v${uiConfig.version}/assets/homepage.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 </html>`;
 
-const login_html = `<html>
-   <head>
-    <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+const login_html = `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
     <title>Sign in - ${authConfig.siteName}</title>
-    <meta http-equiv="content-type" content="text/html; charset=UTF-8">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="googlebot" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="${uiConfig.favicon}">
-    <script type="text/javascript" src="//code.jquery.com/jquery-3.3.1.slim.min.js"></script>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" integrity="sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN" crossorigin="anonymous">
-    <style id="compiled-css" type="text/css">.login,.image{min-height:100vh}.bg-image{background-image:url('https://cdn.jsdelivr.net/gh/logingateway/images@1.0/background.jpg');background-size:cover;background-position:center center}#error-message{display:none}</style>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/darkly/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <style>
-     .logo {
-     font-family: 'Orbitron', sans-serif;
-     color: #007bff;
-     }
+      body { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+      .login-card { width: 100%; max-width: 420px; }
+      .bg-split { background: url('https://cdn.jsdelivr.net/gh/logingateway/images@1.0/background.jpg') center/cover no-repeat; }
+      #error-message { display: none; }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <div class="container py-5">
+      <div class="row justify-content-center">
+        <div class="col-12 login-card">
+          <div class="card shadow">
+            <div class="card-body p-4">
+              <div class="text-center mb-4">
+                <img src="${uiConfig.login_image}" alt="logo" style="max-height:80px;">
+                <h4 class="mt-3">${authConfig.siteName}</h4>
+              </div>
+              <div id="error-message" class="alert alert-danger"></div>
+              <form id="login-form" onsubmit="return false;">
+                <div class="mb-3">
+                  <input id="email" type="text" placeholder="Username" autofocus class="form-control" required>
+                </div>
+                <div class="mb-3">
+                  <input id="password" type="password" placeholder="Password" class="form-control" required>
+                </div>
+                <button id="btn-login" type="submit" class="btn btn-primary w-100 mb-2">
+                  <i class="bi bi-box-arrow-in-right me-1"></i>Login
+                </button>
+                ${authConfig.enable_signup ? `<a href="/signup" class="btn btn-outline-secondary w-100 mb-2">Sign up</a>` : ''}
+              </form>
+              ${authConfig.enable_social_login ? `<hr>
+              <a href="https://accounts.google.com/o/oauth2/v2/auth?client_id=${authConfig.google_client_id_for_login}&redirect_uri=${authConfig.redirect_domain}/google_callback&response_type=code&scope=email%20profile&response_mode=query"
+                 class="btn btn-outline-danger w-100">
+                <i class="bi bi-google me-1"></i>Sign in with Google
+              </a>` : ''}
+            </div>
+          </div>
+          <p class="text-center text-muted mt-3 small">&copy; ${uiConfig.copyright_year} ${uiConfig.company_name}</p>
+        </div>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
     <script>
-     $(document).ready(function(){
-      $("#btn-login").click(function() {
+      document.getElementById('btn-login').addEventListener('click', function() {
         const formData = new URLSearchParams();
-        formData.append('username', $("#email").val());
-        formData.append('password', $("#password").val());
-        
+        formData.append('username', document.getElementById('email').value);
+        formData.append('password', document.getElementById('password').value);
         fetch('/login', {
           method: 'POST',
-          headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-          },
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formData.toString()
-        })
-          .then(res => res.json())
-          .then(data => {
+        }).then(r => r.json()).then(data => {
           if (!data.ok) {
-            document.getElementById("error-message").style.display = "block";
-            document.getElementById("error-message").innerHTML = "Invalid Credentials";
+            const el = document.getElementById('error-message');
+            el.style.display = 'block';
+            el.textContent = 'Invalid Credentials';
           } else {
             window.location.reload();
           }
-          });
-      });	
-      const queryparams = new URLSearchParams(window.location.search);
-      if (queryparams.get('error')) {
-         document.getElementById("error-message").style.display = "block";
-         document.getElementById("error-message").innerHTML = queryparams.get('error');
-      }		  
-     });
+        });
+      });
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.get('error')) {
+        const el = document.getElementById('error-message');
+        el.style.display = 'block';
+        el.textContent = qp.get('error');
+      }
     </script>
-   </head>
-   <body>
-    <div class="container-fluid">
-     <div class="row no-gutter">
-      <div class="col-md-6 d-none d-md-flex bg-image"></div>
-      <div class="col-md-6 bg-light">
-         <div class="login d-flex align-items-center py-5">
-          <div class="container">
-           <div class="row">
-            <div class="col-lg-10 col-xl-7 mx-auto">
-              <img src="${uiConfig.login_image}" class="img-fluid" style="width: 150px; display: block; margin-left: auto; margin-right: auto; margin-bottom: 20px;">
-               <div id="error-message" class="alert alert-danger"></div>
-               <form onsubmit="return false;" method="post">
-                <p id="error" style="color:red;"></p>
-                <div class="form-group mb-3">
-                 <input id="email" type="text" placeholder="Username" autofocus="" class="form-control rounded-pill border-0 shadow-sm px-4" required>
-                </div>
-                <div class="form-group mb-3">
-                 <input id="password" type="password" placeholder="Password" class="form-control rounded-pill border-0 shadow-sm px-4 text-primary" required>
-                </div>
-                <button id="btn-login" type="submit" class="btn btn-primary btn-block text-uppercase mb-2 rounded-pill shadow-sm">Login</button>
-                ${authConfig.enable_signup ? `<a href="/signup" class="btn btn-outline-danger btn-block text-uppercase mb-2 rounded-pill shadow-sm">Signup</a>` : ''}
-               </form>
-               <hr class="solid">
-               ${authConfig.enable_social_login ? `<div id="allsociallogins" style="display:block;">
-              <a href="https://accounts.google.com/o/oauth2/v2/auth?client_id=`+authConfig.google_client_id_for_login+`&redirect_uri=`+authConfig.redirect_domain+`/google_callback&response_type=code&scope=email%20profile&response_mode=query" id="btn-google" class="btn btn-block btn-social btn-google"><span class="fa fa-google"></span> Sign in with Google</a>
-               </div>` : ''}
-            </div>
-           </div>
-          </div>
-         </div>
-         <center>
-          <p>
-           &copy; <script>document.write(new Date().getFullYear())</script> ${uiConfig.company_name}
-          </p>
-         </center>
-      </div>
-     </div>
-    </div>
-   </body>
+  </body>
 </html>`;
 
-const signup_html = `<html>
-   <head>
-    <meta http-equiv="content-type" content="text/html; charset=UTF-8">
-    <title>Sign UP - ${authConfig.siteName}</title>
-    <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+const signup_html = `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Sign Up - ${authConfig.siteName}</title>
     <meta name="robots" content="noindex, nofollow">
-    <meta name="googlebot" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="${uiConfig.favicon}">
-    <script type="text/javascript" src="//code.jquery.com/jquery-3.3.1.slim.min.js"></script>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" integrity="sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN" crossorigin="anonymous">
-    <style id="compiled-css" type="text/css">.login,.image{min-height:100vh}.bg-image{background-image:url('https://cdn.jsdelivr.net/gh/logingateway/images@1.0/background.jpg');background-size:cover;background-position:center center}#error-message{display:none}</style>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/darkly/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <style>
-     .logo {
-     font-family: 'Orbitron', sans-serif;
-     color: #007bff;
-     }
+      body { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+      .login-card { width: 100%; max-width: 420px; }
+      #error-message { display: none; }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <div class="container py-5">
+      <div class="row justify-content-center">
+        <div class="col-12 login-card">
+          <div class="card shadow">
+            <div class="card-body p-4">
+              <h4 class="text-center mb-4">${authConfig.siteName} — Sign Up</h4>
+              <div id="error-message" class="alert alert-info"></div>
+              <form id="signup-form" onsubmit="return false;">
+                <div class="mb-3">
+                  <input id="email" type="text" placeholder="Username" autofocus class="form-control" required>
+                </div>
+                <div class="mb-3">
+                  <input id="password" type="password" placeholder="Password" class="form-control" required>
+                </div>
+                <button id="btn-signup" type="submit" class="btn btn-primary w-100 mb-2">
+                  <i class="bi bi-person-plus me-1"></i>Sign Up
+                </button>
+                <a href="/login" class="btn btn-outline-secondary w-100 mb-2">
+                  <i class="bi bi-box-arrow-in-right me-1"></i>Login
+                </a>
+              </form>
+              ${authConfig.enable_social_login ? `<hr>
+              <a href="https://accounts.google.com/o/oauth2/v2/auth?client_id=${authConfig.google_client_id_for_login}&redirect_uri=${authConfig.redirect_domain}/google_callback&response_type=code&scope=email%20profile&response_mode=query"
+                 class="btn btn-outline-danger w-100">
+                <i class="bi bi-google me-1"></i>Sign in with Google
+              </a>` : ''}
+            </div>
+          </div>
+          <p class="text-center text-muted mt-3 small">&copy; ${uiConfig.copyright_year} ${uiConfig.company_name}</p>
+        </div>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
     <script>
-     $(document).ready(function(){
-      $("#btn-login").click(function() {
+      document.getElementById('btn-signup').addEventListener('click', function() {
         const formData = new URLSearchParams();
-        formData.append('username', $("#email").val());
-        formData.append('password', $("#password").val());
-        
+        formData.append('username', document.getElementById('email').value);
+        formData.append('password', document.getElementById('password').value);
         fetch('/signup_api', {
           method: 'POST',
-          headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-          },
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formData.toString()
-        })
-          .then(res => res.json())
-          .then(data => {
+        }).then(r => r.json()).then(data => {
+          const el = document.getElementById('error-message');
+          el.style.display = 'block';
           if (!data.ok) {
-            document.getElementById("error-message").style.display = "block";
-            document.getElementById("error-message").innerHTML = "Failed to Create Account, Error: " + data.error;
+            el.className = 'alert alert-danger';
+            el.textContent = 'Failed to create account: ' + data.error;
           } else {
-            document.getElementById("error-message").style.display = "block";
-            document.getElementById("error-message").innerHTML = "Account Created, Please Login";
+            el.className = 'alert alert-success';
+            el.textContent = 'Account created! Please login.';
           }
-          });
-      });	
-      const queryparams = new URLSearchParams(window.location.search);
-      if (queryparams.get('error')) {
-         document.getElementById("error-message").style.display = "block";
-         document.getElementById("error-message").innerHTML = queryparams.get('error');
-      }		  
-     });
+        });
+      });
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.get('error')) {
+        const el = document.getElementById('error-message');
+        el.style.display = 'block';
+        el.textContent = qp.get('error');
+      }
     </script>
-   </head>
-   <body>
-    <div class="container-fluid">
-     <div class="row no-gutter">
-      <div class="col-md-6 d-none d-md-flex bg-image"></div>
-      <div class="col-md-6 bg-light">
-         <div class="login d-flex align-items-center py-5">
-          <div class="container">
-           <div class="row">
-            <div class="col-lg-10 col-xl-7 mx-auto">
-               <h3 class="logo text-center mb-3">${authConfig.siteName}</h3>
-               <div id="error-message" class="alert alert-danger"></div>
-               <form onsubmit="return false;" method="post">
-                <p id="error" style="color:red;"></p>
-                <div class="form-group mb-3">
-                 <input id="email" type="text" placeholder="Username" autofocus="" class="form-control rounded-pill border-0 shadow-sm px-4" required>
-                </div>
-                <div class="form-group mb-3">
-                 <input id="password" type="password" placeholder="Password" class="form-control rounded-pill border-0 shadow-sm px-4 text-primary" required>
-                </div>
-                <button id="btn-login" type="submit" class="btn btn-primary btn-block text-uppercase mb-2 rounded-pill shadow-sm">SIGNUP</button>
-                <a href="/login" class="btn btn-outline-danger btn-block text-uppercase mb-2 rounded-pill shadow-sm">LOGIN</a>
-               </form>
-               <hr class="solid">
-               ${authConfig.enable_social_login ? `<div id="allsociallogins" style="display:block;">
-              <a href="https://accounts.google.com/o/oauth2/v2/auth?client_id=`+authConfig.google_client_id_for_login+`&redirect_uri=`+authConfig.redirect_domain+`/google_callback&response_type=code&scope=email%20profile&response_mode=query" id="btn-google" class="btn btn-block btn-social btn-google"><span class="fa fa-google"></span> Sign in with Google</a>
-               </div>` : ''}
-            </div>
-           </div>
-          </div>
-         </div>
-         <center>
-          <p>
-           &copy; <script>document.write(new Date().getFullYear())</script> ${uiConfig.company_name}
-          </p>
-         </center>
-      </div>
-     </div>
-    </div>
-   </body>
+  </body>
 </html>`;
 
 const not_found = `<!DOCTYPE html>
@@ -634,7 +610,9 @@ const JSONWebToken = {
 };
 
 // web crypto functions
-async function encryptString(string, iv) {
+// v2.4.0+: random IV prepended to ciphertext (16 bytes IV || ciphertext → base64)
+async function encryptString(string) {
+  const iv = crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(crypto_base_key),
@@ -642,16 +620,16 @@ async function encryptString(string, iv) {
     false,
     ["encrypt"]
   );
-  const encodedId = new TextEncoder().encode(string);
-  const encryptedData = await crypto.subtle.encrypt({
-      name: "AES-CBC",
-      iv: encrypt_iv
-    },
+  const encryptedData = await crypto.subtle.encrypt(
+    { name: "AES-CBC", iv },
     key,
-    encodedId
+    new TextEncoder().encode(string)
   );
-  const encryptedString = btoa(Array.from(new Uint8Array(encryptedData), (byte) => String.fromCharCode(byte)).join(""));
-  return encryptedString;
+  const encryptedBytes = new Uint8Array(encryptedData);
+  const combined = new Uint8Array(iv.length + encryptedBytes.length);
+  combined.set(iv);
+  combined.set(encryptedBytes, iv.length);
+  return btoa(Array.from(combined, b => String.fromCharCode(b)).join(""));
 }
 
 async function decryptString(encryptedString) {
@@ -662,16 +640,27 @@ async function decryptString(encryptedString) {
     false,
     ["decrypt"]
   );
-  const encryptedBytes = Uint8Array.from(atob(encryptedString), (char) => char.charCodeAt(0));
-  const decryptedData = await crypto.subtle.decrypt({
-      name: "AES-CBC",
-      iv: encrypt_iv
-    },
+  const combined = Uint8Array.from(atob(encryptedString), c => c.charCodeAt(0));
+
+  // Try new format: first 16 bytes are the IV (v2.4.0+)
+  if (combined.length > 16) {
+    try {
+      const iv = combined.slice(0, 16);
+      const ciphertext = combined.slice(16);
+      const decryptedData = await crypto.subtle.decrypt({ name: "AES-CBC", iv }, key, ciphertext);
+      return new TextDecoder().decode(decryptedData);
+    } catch (_) {
+      // Fall through to legacy
+    }
+  }
+
+  // Legacy fallback: static IV (pre-v2.4.0 links)
+  const decryptedData = await crypto.subtle.decrypt(
+    { name: "AES-CBC", iv: legacy_encrypt_iv },
     key,
-    encryptedBytes
+    combined
   );
-  const decryptedString = new TextDecoder().decode(decryptedData);
-  return decryptedString;
+  return new TextDecoder().decode(decryptedData);
 }
 
 // Web Crypto Integrity Generate API
@@ -696,8 +685,24 @@ async function genIntegrity(data, key = hmac_base_key) {
   return hmacHex;
 }
 
-async function checkintegrity(text1, text2) {
-  return text1 === text2;
+async function checkintegrity(expectedHex, actualHex) {
+  // Constant-time comparison via HMAC verify to prevent timing attacks
+  if (typeof expectedHex !== 'string' || typeof actualHex !== 'string') return false;
+  if (expectedHex.length !== actualHex.length) return false;
+  const enc = new TextEncoder();
+  // Re-sign actualHex and compare against expectedHex using crypto.subtle
+  // as a constant-time equal-length byte comparison
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw', enc.encode(hmac_base_key),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const sig1 = await crypto.subtle.sign('HMAC', keyMaterial, enc.encode(expectedHex));
+  const sig2 = await crypto.subtle.sign('HMAC', keyMaterial, enc.encode(actualHex));
+  const a = new Uint8Array(sig1);
+  const b = new Uint8Array(sig2);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }
 
 function login() {
@@ -719,6 +724,19 @@ async function handleRequest(request, event) {
   const url = new URL(request.url);
   const path = url.pathname;
   const hostname = url.hostname;
+  if (path == '/sw.js') {
+    const swUrl = `${uiConfig.jsdelivr_cdn_src}@v${uiConfig.version}/sw.js`;
+    const swResp = await fetch(swUrl);
+    const swData = await swResp.text();
+    return new Response(swData, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'Service-Worker-Allowed': '/',
+      }
+    });
+  }
   if (path == '/app.js') {
     const js = await fetch('https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/dev/src/app.js', {
       method: 'GET',
@@ -743,7 +761,7 @@ async function handleRequest(request, event) {
     const params = url.searchParams;
     const id = params.get('id');
     const view = params.get('view') || 'false';
-    return Response.redirect(url.protocol + hostname + '/0:findpath?id=' + id + '&view=' + view, 307);
+    return Response.redirect(url.origin + '/0:findpath?id=' + id + '&view=' + view, 307);
   }
   if (authConfig.enable_login) {
     const login_database = authConfig.login_database.toLowerCase();
@@ -849,23 +867,18 @@ async function handleRequest(request, event) {
       const formdata = await request.formData();
       const username = formdata.get('username');
       const password = formdata.get('password');
+      let user_found = false;
       if (login_database == 'kv') {
         const kv_key = await ENV.get(username);
-        if (kv_key == null) {
-          var user_found = false;
-        } else {
-          if (kv_key == password) {
-            var user_found = true;
-          } else {
-            var user_found = false;
-          }
+        if (kv_key !== null) {
+          user_found = kv_key == password;
         }
       } else if (login_database == 'mongodb') {
         // to be implemented later
       } else { // local database
         for (let i = 0; i < authConfig.users_list.length; i++) {
           if (authConfig.users_list[i].username == username && authConfig.users_list[i].password == password) {
-            var user_found = true;
+            user_found = true;
             break;
           }
         }
@@ -1147,6 +1160,12 @@ async function handleRequest(request, event) {
     const file = await decryptString(url.searchParams.get('file'));
     console.log(file);
     const expiry = await decryptString(url.searchParams.get('expiry'));
+    if (Number(expiry) < Date.now()) {
+      return new Response('Link Expired!', {
+        status: 401,
+        headers: { "content-type": "text/html;charset=UTF-8" }
+      });
+    }
     let integrity_result = false;
     if (authConfig['enable_ip_lock'] && user_ip) {
       const integrity = await genIntegrity(`${file}|${expiry}|${user_ip}`);
@@ -1363,16 +1382,8 @@ async function fetchAccessToken() {
   return await response.json();
 }
 
-async function sleep(ms) {
-  return new Promise(function(resolve, reject) {
-    let i = 0;
-    setTimeout(function() {
-      console.log('sleep' + ms);
-      i++;
-      if (i >= 2) reject(new Error('i>=2'));
-      else resolve(i);
-    }, ms);
-  });
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 async function generateLink(file_id, user_ip, iv) {
   const encrypted_id = await encryptString(file_id, iv);
@@ -1571,7 +1582,7 @@ async function findId2Path(gd, url) {
 			return Response.redirect("https://" + url.hostname + "/" + prefix + ":" + path || '', 302);
 		}
 	} catch (error) {
-		const encrypted_id = await encryptString(url.searchParams.get('id'), encrypt_iv);
+		const encrypted_id = await encryptString(url.searchParams.get('id'));
 		return Response.redirect("https://" + url.hostname + "/fallback?id=" + encrypted_id || '', 302);
 	}
 }
@@ -1890,7 +1901,7 @@ class googleDrive {
     let c_path = '/';
     let c_id = this.paths[c_path];
 
-    const arr = path.trim('/').split('/');
+    const arr = path.replace(/^\/+|\/+$/g, '').split('/');
     for (const name of arr) {
       c_path += name + '/';
 
@@ -2051,7 +2062,7 @@ async function download(id, range = '', inline) {
   }
   const second_domain_for_dl = `${uiConfig.second_domain_for_dl}`;
   if (second_domain_for_dl == 'true') {
-    const res = await fetch(`${uiConfig.jsdelivr_cdn_src}@${uiConfig.version}/assets/disable_download.html`);
+    const res = await fetch(`${uiConfig.jsdelivr_cdn_src}@v${uiConfig.version}/assets/disable_download.html`);
     return new Response(await res.text(), {
       headers: {
         "content-type": "text/html;charset=UTF-8",
@@ -2083,7 +2094,7 @@ async function download(id, range = '', inline) {
     });
   } else {
     const details = await res.text();
-    /*const res = await fetch(`${uiConfig.jsdelivr_cdn_src}@${uiConfig.version}/assets/download_error.html`);
+    /*const res = await fetch(`${uiConfig.jsdelivr_cdn_src}@v${uiConfig.version}/assets/download_error.html`);
     return new Response(await res.text(), {
       headers: {
         "content-type": "text/html;charset=UTF-8",
