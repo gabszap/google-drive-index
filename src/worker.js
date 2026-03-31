@@ -1,5 +1,5 @@
 // Software: GDI-JS
-// Version: 2.4.0
+// Version: 2.4.1
 // Author: Parveen Bhadoo
 // Website: https://gdi.js.org
 
@@ -15,9 +15,9 @@ const blocked_region = ['']; // add regional codes seperated by comma, eg. ['IN'
 const blocked_asn = []; // add ASN numbers from http://www.bgplookingglass.com/list-of-autonomous-system-numbers, eg. [16509, 12345]
 const authConfig = {
   "siteName": "Google Drive Index", // Website name
-  "client_id": "746239575955-c4d2o1ahg4ts6ahm3a5lh5lp9g8m15h4.apps.googleusercontent.com", // Client id from Google Cloud Console
-  "client_secret": "REDACTED_GOOGLE_OAUTH_TOKEN", // Client Secret from Google Cloud Console
-  "refresh_token": "REDACTED_GOOGLE_OAUTH_TOKEN", // Authorize token
+  "client_id": "", // Client id from Google Cloud Console
+  "client_secret": "", // Client Secret from Google Cloud Console
+  "refresh_token": "", // Authorize token
   "service_account": false, // true if you're using Service Account instead of user account
   "service_account_json": randomserviceaccount, // don't touch this one
   "files_list_page_size": 100,
@@ -40,21 +40,18 @@ const authConfig = {
   "single_session": false, // set to true if you want to allow only one session per user
   "ip_changed_action": false, // set to true if you want to logout user if IP changed
   "cors_domain": "*", // CORS domain for API requests, use * for all domains or specify your domain
-  "users_list": [{
-      "username": "admin",
-      "password": "admin",
-    },
+  "users_list": [
     {
-      "username": "admin1",
-      "password": "admin1",
+      "username": "admin",
+      "password": "change-this-password",
     }
   ],
   "roots": [
     {
-      "id": "0AI96FDDLWPh5Uk9PVA",
-      "name": "00-MUST-HAVE",
+      "id": "root",
+      "name": "My Drive",
       "protect_file_link": false
-  },
+    },
   ]
 };
 const crypto_base_key = "3225f86e99e205347b4310e437253bfd"; // Example 256 bit key used, generate your own.
@@ -64,15 +61,14 @@ const hmac_base_key = "4d1fbf294186b82d74fff2494c04012364200263d6a36123db0bd08d6
 const legacy_encrypt_iv = new Uint8Array([247, 254, 106, 195, 32, 148, 131, 244, 222, 133, 26, 182, 20, 138, 215, 81]);
 const uiConfig = {
   "theme": "darkly", // switch between themes, default set to slate, select from https://gitlab.com/GoogleDriveIndex/Google-Drive-Index
-  "version": "2.4.0", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
+  "version": "2.4.1", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
   // If you're using Image then set to true, If you want text then set it to false
   "logo_image": true, // true if you're using image link in next option.
   "logo_height": "", // only if logo_image is true
   "logo_width": "100px", // only if logo_image is true
-  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/favicon.ico",
+  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.1/images/favicon.ico",
   // if logo is true then link otherwise just text for name
-  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/bhadoo-cloud-logo-white.svg",
-  "login_image": "https://i.imgur.com/5fHELJr.png", // Login page logo image
+  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.1/images/bhadoo-cloud-logo-white.svg",
   "fixed_header": true, // If you want the footer to be flexible or fixed.
   "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
   "nav_link_1": "Home", // change navigation link name
@@ -91,7 +87,7 @@ const uiConfig = {
   "file_view_alert_class": "alert alert-danger", // https://getbootstrap.com/docs/4.0/components/alerts/#examples
   "file_count_alert_class": "alert alert-secondary", // https://getbootstrap.com/docs/4.0/components/alerts/#examples
   "contact_link": "https://telegram.dog/Telegram", // Link to Contact Button on Menu
-  "copyright_year": "2050", // year of copyright, can be anything like 2015 - 2020 or just 2020
+  "copyright_year": new Date().getFullYear(), // auto-detected current year
   "company_name": "The Bay Index", // Name next to copyright
   "company_link": "https://telegram.dog/Telegram", // link of copyright name
   "credit": true, // Set this to true to give us credit
@@ -102,8 +98,8 @@ const uiConfig = {
   "disable_video_download": false, // Remove Download, Copy Button on Videos
   "allow_selecting_files": true, // Disable Selecting Files to Download in Bulk
   "second_domain_for_dl": false, // If you want to display other URL for Downloading to protect your main domain.
-  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
-  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.0/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
+  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.1/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
+  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.4.1/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
   "disable_audio_download": false, // Set this to true to hide download button on audio player
   "jsdelivr_cdn_src": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN", // CDN repo base URL (GitHub via jsDelivr)
   "render_head_md": true, // Render Head.md
@@ -124,28 +120,32 @@ const player_config = {
 // DON'T TOUCH BELOW THIS UNLESS YOU KNOW WHAT YOU'RE DOING
 const gds = [];
 const drive_list = authConfig.roots.map(it => it.id);
+const cdn_base = uiConfig.jsdelivr_cdn_src + '@v' + uiConfig.version;
+const dev_mode = environment !== 'production';
 let app_js_file;
 if (environment === 'production') {
-  app_js_file = uiConfig.jsdelivr_cdn_src + '@v' + uiConfig.version + '/src/app.min.js';
+  app_js_file = cdn_base + '/src/app.min.js';
 } else if (environment === 'development') {
-  app_js_file = '/app.js';
+  app_js_file = '/src/app.min.js';
 } else if (environment === 'local') {
   app_js_file = 'http://127.0.0.1:5500/src/app.js';
 }
+const css_file = dev_mode ? '/assets/gdi.min.css' : cdn_base + '/assets/gdi.min.css';
+const homepage_js_file = dev_mode ? '/assets/homepage.min.js' : cdn_base + '/assets/homepage.min.js';
 
 function html(current_drive_order = 0, model = {}) {
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0,maximum-scale=1.0, user-scalable=no"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <title>${authConfig.siteName}</title>
   <meta name="robots" content="noindex" />
   <link rel="icon" href="${uiConfig.favicon}">
-  <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/${uiConfig.theme}/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-  <link rel="stylesheet" href="${uiConfig.jsdelivr_cdn_src}@v${uiConfig.version}/assets/gdi.min.css">
-  <style>a{color:${uiConfig.css_a_tag_color};}p{color:${uiConfig.css_p_tag_color};}</style>
+  <link rel="stylesheet" href="${css_file}">
   <script>
   window.drive_names = JSON.parse('${JSON.stringify(authConfig.roots.map(it => it.name))}');
   window.MODEL = JSON.parse('${JSON.stringify(model)}');
@@ -170,253 +170,177 @@ function html(current_drive_order = 0, model = {}) {
 
 const homepage = `<!DOCTYPE html>
 <html>
-   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0,maximum-scale=1.0, user-scalable=no">
-    <title>${authConfig.siteName}</title>
-    <meta name="robots" content="noindex">
-    <link rel="icon" href="${uiConfig.favicon}">
-    <script>
-      window.drive_names = JSON.parse('${JSON.stringify(authConfig.roots.map(it => it.name))}');
-      window.UI = JSON.parse('${JSON.stringify(uiConfig)}');
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
-    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/${uiConfig.theme}/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>a{color:${uiConfig.css_a_tag_color};}p{color:${uiConfig.css_p_tag_color};}</style>
-   </head>
-   <body>
-    <header>
-     <div id="nav">
-      <nav class="navbar navbar-expand-lg${uiConfig.fixed_header ?' fixed-top': ''} ${uiConfig.header_style_class}">
-         <div class="container-fluid">
-         <a class="navbar-brand" href="/">${uiConfig.logo_image ? '<img border="0" alt="'+uiConfig.company_name+'" src="'+uiConfig.logo_link_name+'" height="'+uiConfig.logo_height+'" width="'+uiConfig.logo_width+'">' : uiConfig.logo_link_name}</a>
-          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-          <span class="navbar-toggler-icon"></span>
-          </button>
-          <div class="collapse navbar-collapse" id="navbarSupportedContent">
-           <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-            <li class="nav-item">
-              <a class="nav-link" href="/">${uiConfig.nav_link_1}</a>
-            </li>
-            <li class="nav-item dropdown">
-               <div class="dropdown-menu" aria-labelledby="navbarDropdown"><a class="dropdown-item" href="/">&gt; ${uiConfig.nav_link_1}</a></div>
-            </li>
-            <li class="nav-item">
-               <a class="nav-link" href="${uiConfig.contact_link}" target="_blank">${uiConfig.nav_link_4}</a>
-            </li>
-            ${uiConfig.show_logout_button ?'<li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>': ''}
-           </ul>
-           <form class="d-flex" method="get" action="/0:search">
-            <input class="form-control me-2" name="q" type="search" placeholder="Search" aria-label="Search" value="" required="">
-            <button class="btn btn btn-danger" onclick="if($('#search_bar_form>input').val()) $('#search_bar_form').submit();" type="submit">Search</button>
-           </form>
-          </div>
-         </div>
-      </nav>
-     </div>
-    </header>
-    <div>
-     <div id="content" style="padding-top: ${uiConfig.header_padding}px;">
-      <div class="container">
-         <div class="alert alert-primary d-flex align-items-center" role="alert" style="margin-bottom: 0; padding-bottom: 0rem;">
-          <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
-           <ol class="breadcrumb" id="folderne">
-            <li class="breadcrumb-item"><a href="/">Home</a></li>
-           </ol>
-          </nav>
-         </div>
-         <div id="list" class="list-group text-break">
-
-         </div>
-         <div class="${uiConfig.file_count_alert_class} text-center" role="alert" id="count">Total <span id="n_drives" class="number text-center"></span> drives</div>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>${authConfig.siteName}</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="${uiConfig.favicon}">
+  <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="${css_file}">
+  <script>
+    window.drive_names = JSON.parse('${JSON.stringify(authConfig.roots.map(it => it.name))}');
+    window.UI = JSON.parse('${JSON.stringify(uiConfig)}');
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+</head>
+<body>
+  <nav class="gdi-nav">
+    <div class="gdi-nav-inner">
+      <a class="gdi-logo" href="/">
+        ${uiConfig.logo_image ? `<img src="${uiConfig.logo_link_name}" alt="${uiConfig.company_name}" height="30">` : `<i class="bi bi-cloud-fill"></i> ${uiConfig.logo_link_name}`}
+      </a>
+      <div class="gdi-nav-sep"></div>
+      <div class="gdi-nav-search">
+        <form class="gdi-search-form" method="get" action="/0:search">
+          <input class="gdi-search-input" name="q" type="search" placeholder="Search files..." required>
+          <button class="gdi-search-btn" type="submit"><i class="bi bi-search"></i></button>
+        </form>
       </div>
-     </div>
-     <div class="modal fade" id="SearchModel" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="SearchModelLabel" aria-hidden="true">
-      <div class="modal-dialog" role="document">
-         <div class="modal-content">
-          <div class="modal-header">
-           <h5 class="modal-title" id="SearchModelLabel"></h5>
-           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-           <span aria-hidden="true"></span>
-           </button>
-          </div>
-          <div class="modal-body" id="modal-body-space">
-          </div>
-          <div class="modal-footer" id="modal-body-space-buttons">
-          </div>
-         </div>
+      <div class="gdi-nav-actions">
+        <button id="theme-toggle" class="gdi-nav-btn" onclick="toggleThemeHP()" title="Toggle theme">
+          <i class="bi bi-moon-stars" id="theme-icon"></i>
+        </button>
+        ${uiConfig.show_logout_button ? `<a class="gdi-nav-btn" href="/logout"><i class="bi bi-box-arrow-right"></i> Logout</a>` : ''}
       </div>
-     </div>
-     <br>
-     <footer class="footer mt-auto py-3 text-muted ${uiConfig.footer_style_class}" style="${uiConfig.fixed_footer ?'position: fixed; ': ''}left: 0; bottom: 0; width: 100%; color: white; z-index: 9999;${uiConfig.hide_footer ? ' display:none;': ' display:block;'}"> <div class="container" style="width: auto; padding: 0 10px;"> <p class="float-end"> <a href="#">Back to top</a> </p> ${uiConfig.credit ? '<p>Redesigned with <svg width="1em" height="1em" viewBox="0 0 16 16" class="bi bi-heart-fill" fill="red" xmlns="http://www.w3.org/2000/svg"> <path fill-rule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314z" /> </svg> by <a href="https://www.npmjs.com/package/@googledrive/index" target="_blank">TheFirstSpeedster</a>, based on Open Source Softwares.</p>' : ''} <p>© ${uiConfig.copyright_year} - <a href=" ${uiConfig.company_link}" target="_blank"> ${uiConfig.company_name}</a>, All Rights Reserved.</p> </div> </footer>
     </div>
-   </body>
-  <script src="${uiConfig.jsdelivr_cdn_src}@v${uiConfig.version}/assets/homepage.min.js"></script>
+  </nav>
+
+  <div id="content" style="padding-top:54px;">
+    <div class="gdi-wrap">
+      <div class="gdi-drives-header">${authConfig.siteName}</div>
+      <div id="list" class="gdi-drives-grid"></div>
+      <div id="count" style="display:none;"></div>
+    </div>
+  </div>
+
+  <footer class="gdi-footer"${uiConfig.hide_footer ? ' style="display:none;"' : ''}>
+    ${uiConfig.credit ? `<span>Redesigned by <a href="https://www.npmjs.com/package/@googledrive/index" target="_blank">TheFirstSpeedster</a></span> &middot; ` : ''}
+    <span>&copy; ${uiConfig.copyright_year} <a href="${uiConfig.company_link}" target="_blank">${uiConfig.company_name}</a></span>
+  </footer>
+
+  <script src="${homepage_js_file}"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    function toggleThemeHP() {
+      const cur = document.documentElement.getAttribute('data-bs-theme') || 'dark';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('gdi-theme', next);
+      document.documentElement.setAttribute('data-bs-theme', next);
+      const icon = document.getElementById('theme-icon');
+      if (icon) icon.className = next === 'dark' ? 'bi bi-moon-stars' : 'bi bi-sun';
+    }
+    // Apply icon on load
+    (function(){ const t=localStorage.getItem('gdi-theme')||'dark'; const i=document.getElementById('theme-icon'); if(i) i.className = t==='dark'?'bi bi-moon-stars':'bi bi-sun'; })();
+  </script>
+</body>
 </html>`;
 
 const login_html = `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="UTF-8">
-    <title>Sign in - ${authConfig.siteName}</title>
-    <meta name="robots" content="noindex, nofollow">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="${uiConfig.favicon}">
-    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/darkly/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>
-      body { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-      .login-card { width: 100%; max-width: 420px; }
-      .bg-split { background: url('https://cdn.jsdelivr.net/gh/logingateway/images@1.0/background.jpg') center/cover no-repeat; }
-      #error-message { display: none; }
-    </style>
-  </head>
-  <body>
-    <div class="container py-5">
-      <div class="row justify-content-center">
-        <div class="col-12 login-card">
-          <div class="card shadow">
-            <div class="card-body p-4">
-              <div class="text-center mb-4">
-                <img src="${uiConfig.login_image}" alt="logo" style="max-height:80px;">
-                <h4 class="mt-3">${authConfig.siteName}</h4>
-              </div>
-              <div id="error-message" class="alert alert-danger"></div>
-              <form id="login-form" onsubmit="return false;">
-                <div class="mb-3">
-                  <input id="email" type="text" placeholder="Username" autofocus class="form-control" required>
-                </div>
-                <div class="mb-3">
-                  <input id="password" type="password" placeholder="Password" class="form-control" required>
-                </div>
-                <button id="btn-login" type="submit" class="btn btn-primary w-100 mb-2">
-                  <i class="bi bi-box-arrow-in-right me-1"></i>Login
-                </button>
-                ${authConfig.enable_signup ? `<a href="/signup" class="btn btn-outline-secondary w-100 mb-2">Sign up</a>` : ''}
-              </form>
-              ${authConfig.enable_social_login ? `<hr>
-              <a href="https://accounts.google.com/o/oauth2/v2/auth?client_id=${authConfig.google_client_id_for_login}&redirect_uri=${authConfig.redirect_domain}/google_callback&response_type=code&scope=email%20profile&response_mode=query"
-                 class="btn btn-outline-danger w-100">
-                <i class="bi bi-google me-1"></i>Sign in with Google
-              </a>` : ''}
-            </div>
-          </div>
-          <p class="text-center text-muted mt-3 small">&copy; ${uiConfig.copyright_year} ${uiConfig.company_name}</p>
-        </div>
+<html><head>
+  <meta charset="UTF-8">
+  <title>Sign in \u2014 ${authConfig.siteName}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <link rel="icon" href="${uiConfig.favicon}">
+  <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="${css_file}">
+</head>
+<body>
+  <div class="gdi-auth-wrap">
+    <div class="gdi-login-card">
+      <div class="gdi-login-header">
+        ${uiConfig.logo_image ? `<img src="${uiConfig.logo_link_name}" alt="${uiConfig.company_name}" class="gdi-login-logo">` : ''}
+        <h1 class="gdi-login-title">${authConfig.siteName}</h1>
+        <p class="gdi-login-subtitle">Sign in to continue</p>
       </div>
+      <div id="error-msg" class="gdi-alert gdi-alert-error" style="display:none;"></div>
+      <form id="login-form" autocomplete="on">
+        <div class="gdi-field">
+          <label class="gdi-field-label" for="username">Username</label>
+          <input id="username" name="username" type="text" class="gdi-field-input"
+            placeholder="Enter username" autocomplete="username" autofocus required>
+        </div>
+        <div class="gdi-field">
+          <label class="gdi-field-label" for="password">Password</label>
+          <div class="gdi-field-row">
+            <input id="password" name="password" type="password" class="gdi-field-input"
+              placeholder="Enter password" autocomplete="current-password" required>
+            <button type="button" class="gdi-field-eye" id="toggle-pw" tabindex="-1">
+              <i class="bi bi-eye" id="eye-icon"></i>
+            </button>
+          </div>
+        </div>
+        <button id="btn-login" type="submit" class="gdi-btn gdi-btn-primary gdi-btn-full">
+          <i class="bi bi-box-arrow-in-right"></i> Sign in
+        </button>
+      </form>
+      ${authConfig.enable_social_login && authConfig.google_client_id_for_login ? `
+      <div class="gdi-login-divider"><span>or</span></div>
+      <a href="https://accounts.google.com/o/oauth2/v2/auth?client_id=${authConfig.google_client_id_for_login}&redirect_uri=${encodeURIComponent(authConfig.redirect_domain + '/google_callback')}&response_type=code&scope=email%20profile&access_type=offline"
+         class="gdi-btn gdi-btn-google">
+        <svg viewBox="0 0 24 24" width="18" height="18" style="flex-shrink:0">
+          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+        </svg>
+        Sign in with Google
+      </a>` : ''}
+      <p class="gdi-login-footer">&copy; ${uiConfig.copyright_year} ${authConfig.siteName}</p>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
-    <script>
-      document.getElementById('btn-login').addEventListener('click', function() {
-        const formData = new URLSearchParams();
-        formData.append('username', document.getElementById('email').value);
-        formData.append('password', document.getElementById('password').value);
-        fetch('/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: formData.toString()
-        }).then(r => r.json()).then(data => {
-          if (!data.ok) {
-            const el = document.getElementById('error-message');
-            el.style.display = 'block';
-            el.textContent = 'Invalid Credentials';
-          } else {
-            window.location.reload();
-          }
-        });
+  </div>
+  <script>
+    document.getElementById('login-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Signing in...';
+      const body = new URLSearchParams({
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value
       });
-      const qp = new URLSearchParams(window.location.search);
-      if (qp.get('error')) {
-        const el = document.getElementById('error-message');
-        el.style.display = 'block';
-        el.textContent = qp.get('error');
-      }
-    </script>
-  </body>
-</html>`;
+      fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data.ok) {
+            const el = document.getElementById('error-msg');
+            el.style.display = '';
+            el.textContent = data.message || 'Invalid username or password.';
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> Sign in';
+          } else {
+            btn.innerHTML = '<i class="bi bi-check-circle"></i> Signed in!';
+            setTimeout(function() { window.location.href = data.redirect || '/'; }, 300);
+          }
+        })
+        .catch(function() {
+          const el = document.getElementById('error-msg');
+          el.style.display = '';
+          el.textContent = 'Network error. Please try again.';
+          btn.disabled = false;
+          btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> Sign in';
+        });
+    });
+    document.getElementById('toggle-pw').addEventListener('click', function() {
+      const pw = document.getElementById('password');
+      const icon = document.getElementById('eye-icon');
+      if (pw.type === 'password') { pw.type = 'text'; icon.className = 'bi bi-eye-slash'; }
+      else { pw.type = 'password'; icon.className = 'bi bi-eye'; }
+    });
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('error')) {
+      const el = document.getElementById('error-msg');
+      el.style.display = '';
+      el.textContent = qp.get('error');
+    }
+  </script>
+</body></html>`;
 
-const signup_html = `<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="UTF-8">
-    <title>Sign Up - ${authConfig.siteName}</title>
-    <meta name="robots" content="noindex, nofollow">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="${uiConfig.favicon}">
-    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/darkly/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>
-      body { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-      .login-card { width: 100%; max-width: 420px; }
-      #error-message { display: none; }
-    </style>
-  </head>
-  <body>
-    <div class="container py-5">
-      <div class="row justify-content-center">
-        <div class="col-12 login-card">
-          <div class="card shadow">
-            <div class="card-body p-4">
-              <h4 class="text-center mb-4">${authConfig.siteName} — Sign Up</h4>
-              <div id="error-message" class="alert alert-info"></div>
-              <form id="signup-form" onsubmit="return false;">
-                <div class="mb-3">
-                  <input id="email" type="text" placeholder="Username" autofocus class="form-control" required>
-                </div>
-                <div class="mb-3">
-                  <input id="password" type="password" placeholder="Password" class="form-control" required>
-                </div>
-                <button id="btn-signup" type="submit" class="btn btn-primary w-100 mb-2">
-                  <i class="bi bi-person-plus me-1"></i>Sign Up
-                </button>
-                <a href="/login" class="btn btn-outline-secondary w-100 mb-2">
-                  <i class="bi bi-box-arrow-in-right me-1"></i>Login
-                </a>
-              </form>
-              ${authConfig.enable_social_login ? `<hr>
-              <a href="https://accounts.google.com/o/oauth2/v2/auth?client_id=${authConfig.google_client_id_for_login}&redirect_uri=${authConfig.redirect_domain}/google_callback&response_type=code&scope=email%20profile&response_mode=query"
-                 class="btn btn-outline-danger w-100">
-                <i class="bi bi-google me-1"></i>Sign in with Google
-              </a>` : ''}
-            </div>
-          </div>
-          <p class="text-center text-muted mt-3 small">&copy; ${uiConfig.copyright_year} ${uiConfig.company_name}</p>
-        </div>
-      </div>
-    </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
-    <script>
-      document.getElementById('btn-signup').addEventListener('click', function() {
-        const formData = new URLSearchParams();
-        formData.append('username', document.getElementById('email').value);
-        formData.append('password', document.getElementById('password').value);
-        fetch('/signup_api', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: formData.toString()
-        }).then(r => r.json()).then(data => {
-          const el = document.getElementById('error-message');
-          el.style.display = 'block';
-          if (!data.ok) {
-            el.className = 'alert alert-danger';
-            el.textContent = 'Failed to create account: ' + data.error;
-          } else {
-            el.className = 'alert alert-success';
-            el.textContent = 'Account created! Please login.';
-          }
-        });
-      });
-      const qp = new URLSearchParams(window.location.search);
-      if (qp.get('error')) {
-        const el = document.getElementById('error-message');
-        el.style.display = 'block';
-        el.textContent = qp.get('error');
-      }
-    </script>
-  </body>
-</html>`;
 
 const not_found = `<!DOCTYPE html>
 <html lang=en>
@@ -820,20 +744,10 @@ async function handleRequest(request, event) {
           }
         }
         if (!user_found) {
-          if (authConfig.enable_signup && login_database == 'kv') {
-            await ENV.put(username, Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15));
-            kv_key = await ENV.get(username);
-            if (kv_key == null) {
-              user_found = false;
-            } else {
-              user_found = true;
-            }
-          } else {
-            const response = new Response('Invalid User! Google Login', {});
-            response.headers.set('Set-Cookie', `session=; HttpOnly; Secure; SameSite=Lax;`);
-            response.headers.set("Refresh", "1; url=/?error=Invalid User");
-            return response;
-          }
+          const response = new Response('', {});
+          response.headers.set('Set-Cookie', `session=; HttpOnly; Secure; SameSite=Lax;`);
+          response.headers.set('Refresh', '0; url=/login?error=Account+not+authorised');
+          return response;
         }
         const current_time = Date.now(); // this results in a timestamp of the number of milliseconds since epoch.
         const session_time = current_time + 86400000 * authConfig.login_days;
@@ -844,15 +758,11 @@ async function handleRequest(request, event) {
         if (authConfig.ip_changed_action && user_ip) {
           await ENV.put(username + '_ip', user_ip);
         }
-        // reload page with cookie
-        const response = new Response("", {
-          status: 200,
+        const response = new Response('', {
+          status: 302,
           headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Set-Cookie': `session=${encryptedSession}; path=/; HttpOnly; Secure; SameSite=Lax`,
-            'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-            'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-            'Refresh': '0; url=/',
+            'Location': '/',
+            'Set-Cookie': `session=${encryptedSession}; path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${86400 * authConfig.login_days}`,
           }
         });
         return response;
@@ -885,138 +795,27 @@ async function handleRequest(request, event) {
       }
 
       if (!user_found) {
-        const jsonResponse = {
-          ok: false,
-        };
-        const response = new Response(JSON.stringify(jsonResponse), {
+        return new Response(JSON.stringify({ ok: false, message: 'Invalid username or password.' }), {
           status: 200,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-            'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-          }
+          headers: { 'Content-Type': 'application/json; charset=utf-8' }
         });
-        return response;
       }
-      if (user_found) {
-        const current_time = Date.now(); // this results in a timestamp of the number of milliseconds since epoch.
-        const session_time = current_time + 86400000 * authConfig.login_days;
-        const encryptedSession = `${await encryptString(username)}|${await encryptString(password)}|${await encryptString(session_time.toString())}`;
-        if (authConfig.single_session) {
-          await ENV.put(username + '_session', encryptedSession);
-        }
-        if (authConfig.ip_changed_action && user_ip) {
-          await ENV.put(username + '_ip', user_ip);
-        }
-        const jsonResponse = {
-          ok: true,
-        };
-        const response = new Response(JSON.stringify(jsonResponse), {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Set-Cookie': `session=${encryptedSession}; path=/; HttpOnly; Secure; SameSite=Lax`,
-            'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-            'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-          }
-        });
-        return response;
-      } else {
-        const jsonResponse = {
-          ok: false,
-        };
-        const response = new Response(JSON.stringify(jsonResponse), {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-            'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-          }
-        });
-        return response;
+      const current_time = Date.now();
+      const session_time = current_time + 86400000 * authConfig.login_days;
+      const encryptedSession = `${await encryptString(username)}|${await encryptString(password)}|${await encryptString(session_time.toString())}`;
+      if (authConfig.single_session) {
+        await ENV.put(username + '_session', encryptedSession);
       }
-    } else if (path == '/signup' && authConfig.enable_signup) {
-      return new Response(signup_html, {
+      if (authConfig.ip_changed_action && user_ip) {
+        await ENV.put(username + '_ip', user_ip);
+      }
+      return new Response(JSON.stringify({ ok: true, redirect: '/' }), {
         status: 200,
         headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-          'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
+          'Content-Type': 'application/json; charset=utf-8',
+          'Set-Cookie': `session=${encryptedSession}; path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${86400 * authConfig.login_days}`,
         }
       });
-    } else if (authConfig.enable_signup && request.method === 'POST' && path === '/signup_api') {
-      if (login_database == 'kv') {
-        const formdata = await request.formData();
-        const username = formdata.get('username');
-        const password = formdata.get('password');
-        if (username == null || password == null) {
-          const jsonResponse = {
-            ok: true,
-            error: "Username or Password is null"
-          };
-          const response = new Response(JSON.stringify(jsonResponse), {
-            status: 200,
-            headers: {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Set-Cookie': `session=; path=/; HttpOnly; Secure; SameSite=Lax`,
-              'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-              'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-            }
-          });
-          return response;
-        } else if (username.length > 8 && password.length > 8) {
-          const checkKey = await ENV.get(username);
-          let jsonResponse;
-          if (checkKey != null) {
-            jsonResponse = {
-              ok: false,
-              error: "User Already Exists"
-            };
-          } else {
-            await ENV.put(username, password);
-            jsonResponse = {
-              ok: true,
-              error: "User Created"
-            };
-          }
-          const response = new Response(JSON.stringify(jsonResponse), {
-            status: 200,
-            headers: {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Set-Cookie': `session=; path=/; HttpOnly; Secure; SameSite=Lax`,
-              'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-              'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-            }
-          });
-          return response;
-        } else {
-          const jsonResponse = {
-            ok: false,
-            error: "Username or Password length is less than 8 characters"
-          };
-          const response = new Response(JSON.stringify(jsonResponse), {
-            status: 200,
-            headers: {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Set-Cookie': `session=; path=/; HttpOnly; Secure; SameSite=Lax`,
-              'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-              'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-            }
-          });
-          return response;
-        }
-      } else if (login_database == 'mongodb') {
-        // to be implemented later
-      } else {
-        return new Response("Signup is not supported with local database", {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Access-Control-Allow-Origin': '*', // Required for CORS support to work
-            'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
-          }
-        });
-      }
     } else if (request.method === 'GET') {
       //console.log("GET Request")
       const cookie = request.headers.get('cookie');
