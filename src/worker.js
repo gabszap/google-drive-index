@@ -1578,9 +1578,12 @@ async function handleSearch(request, gd, user_ip = '') {
     const encryptedId = await encryptString(id);
     const encryptedDriveId = await encryptString(driveId);
     const link = await generateLink(id, user_ip);
-    // rootIdx: index in authConfig.roots if this file's shared drive is a configured root,
-    // otherwise -1 (My Drive file or file in a drive not in roots).
-    const rootIdx = driveId ? drive_list.indexOf(driveId) : -1;
+    // rootIdx encoding:
+    //  >= 0  file's driveId matches authConfig.roots[rootIdx] — navigate to that root
+    //  -1    no driveId (My Drive file) — need parent-chain walk to find folder roots
+    //  -2    has driveId but it's NOT in roots — skip id2path, go straight to fallback
+    const driveIdx = driveId ? drive_list.indexOf(driveId) : -1;
+    const rootIdx = driveId ? (driveIdx >= 0 ? driveIdx : -2) : -1;
     return {
       ...fileWithoutId,
       id: encryptedId,
