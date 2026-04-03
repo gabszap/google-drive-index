@@ -1,7 +1,7 @@
-// GDI Generator Worker v2.4.1
+// GDI Generator Worker v2.5.0
 // Generates a configured worker.js for Google Drive Index
 
-const WORKER_JS_URL = 'https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/v2.4.1/src/worker.js';
+const WORKER_JS_URL = 'https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/v2.5.0/src/worker.js';
 const TOKEN_URL = 'https://www.googleapis.com/oauth2/v4/token';
 
 addEventListener('fetch', event => {
@@ -28,6 +28,66 @@ function json(data, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json', ...corsHeaders() },
   });
+}
+
+// ── SA JWT generation (mirrors main worker.js JSONWebToken logic) ──
+async function generateSAJWT(saJson) {
+  const iat = Math.floor(Date.now() / 1000);
+  const header = { alg: 'RS256', typ: 'JWT' };
+  const payload = {
+    iss: saJson.client_email,
+    scope: 'https://www.googleapis.com/auth/drive',
+    aud: 'https://oauth2.googleapis.com/token',
+    exp: iat + 3600,
+    iat,
+  };
+  const toB64Url = s => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  const encH = toB64Url(btoa(JSON.stringify(header)));
+  const encP = toB64Url(btoa(JSON.stringify(payload)));
+  const pemLines = saJson.private_key.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('---')).join('');
+  const der = Uint8Array.from(atob(pemLines), c => c.charCodeAt(0)).buffer;
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(encH + '.' + encP));
+  return encH + '.' + encP + '.' + toB64Url(btoa(String.fromCharCode(...new Uint8Array(sig))));
+}
+
+async function getAccessTokenForDetection(authMethod, clientId, clientSecret, refreshToken, saParsed) {
+  if (authMethod === 'service_account') {
+    const jwt = await generateSAJWT(saParsed);
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }),
+    });
+    const d = await r.json();
+    return d.access_token || null;
+  }
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' }),
+  });
+  const d = await r.json();
+  return d.access_token || null;
+}
+
+// Returns { id, type } where type is "root" | "folder" | "shared_drive"
+// If id is "root", resolves it to the real root folder ID.
+async function detectRootEntry(id, accessToken) {
+  const h = { Authorization: 'Bearer ' + accessToken };
+  if (id === 'root') {
+    const r = await fetch('https://www.googleapis.com/drive/v3/files/root?fields=id', { headers: h });
+    if (r.ok) {
+      const d = await r.json();
+      return { id: d.id, type: 'root' };
+    }
+    return { id, type: 'root' };
+  }
+  // Check if it's a Shared Drive
+  const r = await fetch(`https://www.googleapis.com/drive/v3/drives/${id}`, { headers: h });
+  if (r.ok) return { id, type: 'shared_drive' };
+  // Otherwise it's a user-drive folder
+  return { id, type: 'folder' };
 }
 
 async function handleGenerate(request) {
@@ -77,10 +137,49 @@ async function handleGenerate(request) {
     let code = await templateResp.text();
 
     // Build roots and users
-    const roots = (body.roots || []).length > 0 ? body.roots : [{ id: 'root', name: 'My Drive', protect_file_link: false }];
+    let roots = (body.roots || []).length > 0 ? body.roots : [{ id: 'root', name: 'My Drive', protect_file_link: false }];
     const users = (body.users || []).filter(u => u.username).length > 0
       ? body.users.filter(u => u.username)
       : [{ username: 'admin', password: 'change-this' }];
+
+    // Auto-detect and embed type for each root using the user's credentials
+    try {
+      const accessToken = await getAccessTokenForDetection(
+        isSA ? 'service_account' : 'oauth',
+        body.client_id, body.client_secret, refresh_token, sa_parsed
+      );
+      if (accessToken) {
+        roots = await Promise.all(roots.map(async (root) => {
+          try {
+            const detected = await detectRootEntry(root.id, accessToken);
+            return { ...root, id: detected.id, type: detected.type };
+          } catch (_) {
+            return root;
+          }
+        }));
+      }
+    } catch (_) {}
+
+    // Normalize per-drive credentials: strip empty strings so they don't override global creds
+    roots = roots.map(r => {
+      const out = { id: r.id, name: r.name, protect_file_link: !!r.protect_file_link };
+      if (r.type) out.type = r.type;
+      // Per-drive OAuth
+      if (r.client_id && r.client_secret && r.refresh_token) {
+        out.client_id = r.client_id;
+        out.client_secret = r.client_secret;
+        out.refresh_token = r.refresh_token;
+      }
+      // Per-drive Service Account
+      if (r.service_account_json) {
+        try {
+          const saParsedDrive = typeof r.service_account_json === 'string' ? JSON.parse(r.service_account_json) : r.service_account_json;
+          out.service_account = true;
+          out.service_account_json = saParsedDrive;
+        } catch (_) {}
+      }
+      return out;
+    });
 
     // Build authConfig object
     const authConfig = {
@@ -114,11 +213,70 @@ async function handleGenerate(request) {
       roots,
     };
 
+    // Build uiConfig object from form fields
+    const uiConfig = {
+      theme: body.theme || 'darkly',
+      version: '2.5.0',
+      debug_mode: body.debug_mode || false,
+      logo_image: true,
+      logo_height: '',
+      logo_width: '100px',
+      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/favicon.ico',
+      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/bhadoo-cloud-logo-white.svg',
+      fixed_header: true,
+      header_padding: '80',
+      nav_link_1: 'Home',
+      nav_link_3: 'Current Path',
+      nav_link_4: 'Contact',
+      fixed_footer: false,
+      hide_footer: body.hide_footer !== false,
+      header_style_class: 'navbar-dark bg-primary',
+      footer_style_class: 'bg-primary',
+      css_a_tag_color: 'white',
+      css_p_tag_color: 'white',
+      folder_text_color: 'white',
+      loading_spinner_class: 'text-light',
+      search_button_class: 'btn btn-danger',
+      path_nav_alert_class: 'alert alert-primary',
+      file_view_alert_class: 'alert alert-danger',
+      file_count_alert_class: 'alert alert-secondary',
+      contact_link: body.contact_link || 'https://telegram.dog/Telegram',
+      copyright_year: '__CURRENT_YEAR__',
+      company_name: body.company_name || 'Google Drive Index',
+      company_link: body.company_link || 'https://gdi.js.org',
+      credit: body.credit !== false,
+      display_size: body.display_size !== false,
+      display_time: body.display_time || false,
+      display_download: true,
+      disable_player: false,
+      disable_video_download: body.disable_video_download || false,
+      allow_selecting_files: true,
+      second_domain_for_dl: body.second_domain_for_dl || false,
+      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/poster.jpg',
+      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/music.jpg',
+      disable_audio_download: body.disable_audio_download || false,
+      jsdelivr_cdn_src: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN',
+      render_head_md: true,
+      render_readme_md: body.render_readme_md !== false,
+      unauthorized_owner_link: body.contact_link || 'https://telegram.dog/Telegram',
+      unauthorized_owner_email: body.unauthorized_owner_email || 'abuse@telegram.org',
+      downloaddomain: '__DOMAIN_FOR_DL__',
+      show_logout_button: body.enable_login ? true : false,
+      show_quota: body.show_quota || false,
+    };
+
     let configStr = JSON.stringify(authConfig, null, 2)
       .replace('"__RANDOMSA__"', 'randomserviceaccount');
 
+    let uiConfigStr = JSON.stringify(uiConfig, null, 2)
+      .replace('"__CURRENT_YEAR__"', 'new Date().getFullYear()')
+      .replace('"__DOMAIN_FOR_DL__"', 'domain_for_dl');
+
     // Replace entire authConfig block
     code = code.replace(/const authConfig = \{[\s\S]*?\n\};/, `const authConfig = ${configStr};`);
+
+    // Replace entire uiConfig block
+    code = code.replace(/const uiConfig = \{[\s\S]*?\n\};/, `const uiConfig = ${uiConfigStr};`);
 
     // Inject service account JSON into serviceaccounts array
     if (isSA && sa_parsed) {
@@ -149,7 +307,7 @@ async function servePage(request) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GDI Generator — Google Drive Index</title>
+  <title>GDI Generator — Google Drive Index v2.5.0</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <style>
@@ -225,6 +383,7 @@ async function servePage(request) {
   <div class="text-center mb-4">
     <h4 class="fw-bold mb-1"><i class="bi bi-gear-fill me-2" style="color:var(--accent)"></i>Google Drive Index — Generator</h4>
     <p style="font-size:13px;color:var(--muted);">Fill in the form below to generate your ready-to-deploy <code>worker.js</code>.</p>
+    <span style="font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;">v2.5.0</span>
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
@@ -371,9 +530,26 @@ async function servePage(request) {
         <span class="badge-req">At least one</span>
       </div>
       <div id="drives-list"></div>
-      <button class="btn btn-ghost btn-sm mt-1" onclick="addDrive()">
-        <i class="bi bi-plus-lg me-1"></i> Add Another Drive
-      </button>
+      <div class="d-flex gap-2 mt-1 flex-wrap">
+        <button class="btn btn-ghost btn-sm" onclick="addDrive()">
+          <i class="bi bi-plus-lg me-1"></i> Add Drive Manually
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleDiscoverSection()">
+          <i class="bi bi-search me-1"></i> Auto-Discover Shared Drives
+        </button>
+      </div>
+      <div id="discover-section" style="display:none;margin-top:12px;padding:12px;background:rgba(255,255,255,0.04);border-radius:8px;border:1px solid rgba(255,255,255,0.1);">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          Paste a temporary access token to list all Shared Drives your account can access. You can get one from <a href="https://developers.google.com/oauthplayground" target="_blank" style="color:var(--accent);">OAuth Playground</a> (scope: <code>https://www.googleapis.com/auth/drive.readonly</code>).
+        </div>
+        <div class="d-flex gap-2">
+          <input type="text" class="form-control" id="discover-token" placeholder="ya29.a0… (access token)" style="font-size:12px;font-family:monospace;">
+          <button class="btn btn-ghost btn-sm" onclick="discoverDrives()" style="white-space:nowrap;">
+            <i class="bi bi-arrow-clockwise me-1"></i> Fetch Drives
+          </button>
+        </div>
+        <div id="discover-results" style="margin-top:10px;"></div>
+      </div>
       <div class="form-text mt-1">Use <code>root</code> for your personal Google Drive. For Shared Drives, paste the ID from the drive URL (e.g. <code>0AOM2i7Mi3uWIUk9PVA</code>).</div>
     </div>
 
@@ -462,7 +638,7 @@ async function servePage(request) {
         ⚙️ Advanced Options <span class="badge-opt ms-1">Optional</span>
       </span>
       <div id="advanced-opts" style="display:none;" class="mt-3">
-        <div class="row g-3">
+        <div class="row g-3 mb-3">
           <div class="col-md-6">
             <div class="form-check form-switch">
               <input class="form-check-input" type="checkbox" id="f-search-all" checked>
@@ -478,10 +654,24 @@ async function servePage(request) {
             <div class="form-text">Require login to use direct download URLs.</div>
           </div>
         </div>
-        <div class="mt-3">
+        <div class="mb-3">
           <label class="form-label">Second Domain for Downloads <small class="text-muted">(optional)</small></label>
           <input type="text" class="form-control" id="f-second-domain" placeholder="https://dl.yourname.workers.dev">
           <div class="form-text">Route downloads through a separate Cloudflare Worker to protect your main domain bandwidth.</div>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label">Company / Site Name in Footer</label>
+            <input type="text" class="form-control" id="f-company-name" placeholder="Google Drive Index">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Company Link</label>
+            <input type="text" class="form-control" id="f-company-link" placeholder="https://gdi.js.org">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Contact / Unauthorized Page Link</label>
+            <input type="text" class="form-control" id="f-contact-link" placeholder="https://t.me/yourusername">
+          </div>
         </div>
       </div>
     </div>
@@ -493,6 +683,21 @@ async function servePage(request) {
         🎨 UI Options <span class="badge-opt ms-1">Optional</span>
       </span>
       <div id="ui-opts" style="display:none;" class="mt-3">
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Theme</label>
+            <select class="form-select" id="f-theme">
+              <option value="darkly" selected>Darkly (default)</option>
+              <option value="slate">Slate</option>
+              <option value="cyborg">Cyborg</option>
+              <option value="superhero">Superhero</option>
+              <option value="solar">Solar</option>
+              <option value="lumen">Lumen (light)</option>
+              <option value="flatly">Flatly (light)</option>
+              <option value="cosmo">Cosmo (light)</option>
+            </select>
+          </div>
+        </div>
         <div class="row g-2">
           <div class="col-md-6">
             <div class="form-check form-switch">
@@ -514,6 +719,12 @@ async function servePage(request) {
           </div>
           <div class="col-md-6">
             <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="f-render-readme" checked>
+              <label class="form-check-label form-label mb-0">Render README.md</label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch">
               <input class="form-check-input" type="checkbox" id="f-disable-video-dl">
               <label class="form-check-label form-label mb-0">Disable Video Download Button</label>
             </div>
@@ -526,9 +737,23 @@ async function servePage(request) {
           </div>
           <div class="col-md-6">
             <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" id="f-render-readme" checked>
-              <label class="form-check-label form-label mb-0">Render README.md</label>
+              <input class="form-check-input" type="checkbox" id="f-credit" checked>
+              <label class="form-check-label form-label mb-0">Show GDI Credit in Footer</label>
             </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="f-debug-mode">
+              <label class="form-check-label form-label mb-0">Debug Mode</label>
+            </div>
+            <div class="form-text">Shows a debug panel in the footer with API logs, errors, and page info.</div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="f-show-quota">
+              <label class="form-check-label form-label mb-0">Show Storage Quota</label>
+            </div>
+            <div class="form-text">Display a storage usage bar below the nav. Disabled by default.</div>
           </div>
         </div>
       </div>
@@ -603,7 +828,7 @@ async function servePage(request) {
 
 <script>
 const ORIGIN = '${origin}';
-const LS_KEY = 'gdi_gen_v3';
+const LS_KEY = 'gdi_gen_v4';
 let authMethod = 'oauth';
 
 // ── Auth method toggle ────────────────────────────────────────────
@@ -629,9 +854,57 @@ function regenKey(id, bytes) {
   saveData();
 }
 
+// ── Auto-discover Shared Drives ────────────────────────────────────
+function toggleDiscoverSection() {
+  const sec = document.getElementById('discover-section');
+  sec.style.display = sec.style.display === 'none' ? 'block' : 'none';
+}
+async function discoverDrives() {
+  const token = document.getElementById('discover-token').value.trim();
+  const resultsEl = document.getElementById('discover-results');
+  if (!token) { resultsEl.innerHTML = '<span style="color:#f44336;font-size:12px;">Paste an access token first.</span>'; return; }
+  resultsEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">Fetching drives\u2026</span>';
+  try {
+    const r = await fetch('https://www.googleapis.com/drive/v3/drives?pageSize=100', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    if (!r.ok) throw new Error('API error ' + r.status);
+    const data = await r.json();
+    const drives = data.drives || [];
+    if (!drives.length) { resultsEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">No Shared Drives found for this account.</span>'; return; }
+    let html = '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Found ' + drives.length + ' Shared Drive(s). Check the ones you want to add:</div>';
+    html += '<div id="discover-checks">';
+    drives.forEach(function(d) {
+      html += '<div class="form-check" style="font-size:12px;">'
+        + '<input class="form-check-input discover-cb" type="checkbox" id="dc-' + esc(d.id) + '" value="' + esc(d.id) + '" data-name="' + esc(d.name) + '">'
+        + '<label class="form-check-label" for="dc-' + esc(d.id) + '">' + esc(d.name) + ' <span style="color:var(--muted);font-family:monospace;">' + esc(d.id) + '</span></label>'
+        + '</div>';
+    });
+    html += '</div>';
+    html += '<div class="d-flex gap-2 mt-2">'
+      + '<button class="btn btn-ghost btn-sm" onclick="addDiscoveredDrives()"><i class="bi bi-plus-lg me-1"></i> Add Selected</button>'
+      + '<button class="btn btn-ghost btn-sm" onclick="selectAllDiscovered()">Select All</button>'
+      + '</div>';
+    resultsEl.innerHTML = html;
+  } catch(e) {
+    resultsEl.innerHTML = '<span style="color:#f44336;font-size:12px;">Error: ' + esc(e.message) + '</span>';
+  }
+}
+function selectAllDiscovered() {
+  document.querySelectorAll('.discover-cb').forEach(cb => cb.checked = true);
+}
+function addDiscoveredDrives() {
+  const checked = [...document.querySelectorAll('.discover-cb:checked')];
+  if (!checked.length) return;
+  checked.forEach(cb => addDrive(cb.value, cb.dataset.name));
+  document.getElementById('discover-section').style.display = 'none';
+  document.getElementById('discover-token').value = '';
+  document.getElementById('discover-results').innerHTML = '';
+}
+
 // ── Drive rows ────────────────────────────────────────────────────
 let driveN = 0;
-function addDrive(id = 'root', name = 'My Drive', protect = false) {
+function addDrive(id = 'root', name = 'My Drive', protect = false, perCreds = {}) {
   const n = driveN++;
   const el = document.createElement('div');
   el.className = 'drive-row';
@@ -645,7 +918,7 @@ function addDrive(id = 'root', name = 'My Drive', protect = false) {
       </div>
       <div class="col-md-5">
         <label class="form-label">Drive ID</label>
-        <input class="form-control drive-id" value="\${esc(id)}" placeholder="root">
+        <input class="form-control drive-id" value="\${esc(id)}" placeholder="root or shared drive ID">
       </div>
       <div class="col-md-2 d-flex align-items-end pb-1">
         <div>
@@ -656,15 +929,50 @@ function addDrive(id = 'root', name = 'My Drive', protect = false) {
         </div>
       </div>
     </div>
+    <div class="mt-2">
+      <span class="collapsible-trig" style="font-size:11px;" onclick="toggleSec('dr-creds-\${n}', this)">
+        <i class="bi bi-chevron-down caret closed"></i> Per-Drive Credentials <span style="font-size:10px;color:var(--muted);">(optional — overrides global creds for this drive)</span>
+      </span>
+      <div id="dr-creds-\${n}" style="display:none;margin-top:8px;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Leave blank to use global credentials. Fill in only if this drive needs its own Google account or Service Account.</div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4">
+            <label class="form-label" style="font-size:11px;">Client ID</label>
+            <input class="form-control drive-per-cid" value="\${esc(perCreds.client_id||'')}" placeholder="optional" style="font-size:11px;">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" style="font-size:11px;">Client Secret</label>
+            <input class="form-control drive-per-cs" value="\${esc(perCreds.client_secret||'')}" placeholder="optional" style="font-size:11px;">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" style="font-size:11px;">Refresh Token</label>
+            <input class="form-control drive-per-rt" value="\${esc(perCreds.refresh_token||'')}" placeholder="optional" style="font-size:11px;">
+          </div>
+        </div>
+        <div>
+          <label class="form-label" style="font-size:11px;">Service Account JSON <span style="color:var(--muted);">(alternative to OAuth above)</span></label>
+          <textarea class="form-control drive-per-sa" rows="3" placeholder='Paste service account JSON key — only if this drive uses its own SA' style="font-size:10px;font-family:monospace;">\${esc(perCreds.service_account_json||'')}</textarea>
+        </div>
+      </div>
+    </div>
   \`;
   document.getElementById('drives-list').appendChild(el);
 }
 function getDrives() {
-  return [...document.querySelectorAll('.drive-row')].map(r => ({
-    id: r.querySelector('.drive-id').value.trim() || 'root',
-    name: r.querySelector('.drive-name').value.trim() || 'Drive',
-    protect_file_link: r.querySelector('.drive-protect').checked,
-  }));
+  return [...document.querySelectorAll('.drive-row')].map(r => {
+    const obj = {
+      id: r.querySelector('.drive-id').value.trim() || 'root',
+      name: r.querySelector('.drive-name').value.trim() || 'Drive',
+      protect_file_link: r.querySelector('.drive-protect').checked,
+    };
+    const cid = r.querySelector('.drive-per-cid')?.value.trim();
+    const cs = r.querySelector('.drive-per-cs')?.value.trim();
+    const rt = r.querySelector('.drive-per-rt')?.value.trim();
+    const sa = r.querySelector('.drive-per-sa')?.value.trim();
+    if (cid && cs && rt) { obj.client_id = cid; obj.client_secret = cs; obj.refresh_token = rt; }
+    if (sa) obj.service_account_json = sa;
+    return obj;
+  });
 }
 
 // ── User rows ─────────────────────────────────────────────────────
@@ -754,6 +1062,21 @@ async function handleGenerate() {
     google_client_secret_for_login: v('f-glogin-secret'),
     direct_link_protection: document.getElementById('f-direct-protect').checked,
     search_all_drives: document.getElementById('f-search-all').checked,
+    // Advanced / contact
+    company_name: v('f-company-name'),
+    company_link: v('f-company-link'),
+    contact_link: v('f-contact-link'),
+    // UI options
+    theme: v('f-theme') || 'darkly',
+    display_size: document.getElementById('f-display-size').checked,
+    display_time: document.getElementById('f-display-time').checked,
+    hide_footer: document.getElementById('f-hide-footer').checked,
+    render_readme_md: document.getElementById('f-render-readme').checked,
+    disable_video_download: document.getElementById('f-disable-video-dl').checked,
+    disable_audio_download: document.getElementById('f-disable-audio-dl').checked,
+    credit: document.getElementById('f-credit').checked,
+    debug_mode: document.getElementById('f-debug-mode').checked,
+    show_quota: document.getElementById('f-show-quota').checked,
   };
 
   if (authMethod === 'service_account') {
@@ -838,7 +1161,7 @@ document.getElementById('copy-btn').addEventListener('click', function() {
 
 // ── Persistence ───────────────────────────────────────────────────
 const PERSIST = ['f-client-id','f-client-secret','f-site-name','f-redirect-domain',
-  'f-login-days','f-glogin-id','f-second-domain'];
+  'f-login-days','f-glogin-id','f-second-domain','f-company-name','f-company-link','f-contact-link'];
 
 function saveData() {
   try {
