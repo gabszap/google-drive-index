@@ -1,7 +1,7 @@
-// GDI Generator Worker v2.5.0
+// GDI Generator Worker v2.5.1
 // Generates a configured worker.js for Google Drive Index
 
-const WORKER_JS_URL = 'https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/v2.5.0/src/worker.js';
+const WORKER_JS_URL = 'https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/master/src/worker.js?ref_type=heads';
 const TOKEN_URL = 'https://www.googleapis.com/oauth2/v4/token';
 
 addEventListener('fetch', event => {
@@ -216,13 +216,13 @@ async function handleGenerate(request) {
     // Build uiConfig object from form fields
     const uiConfig = {
       theme: body.theme || 'darkly',
-      version: '2.5.0',
+      version: '2.5.1',
       debug_mode: body.debug_mode || false,
       logo_image: true,
       logo_height: '',
       logo_width: '100px',
-      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/favicon.ico',
-      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/bhadoo-cloud-logo-white.svg',
+      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/favicon.ico',
+      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/bhadoo-cloud-logo-white.svg',
       fixed_header: true,
       header_padding: '80',
       nav_link_1: 'Home',
@@ -252,8 +252,8 @@ async function handleGenerate(request) {
       disable_video_download: body.disable_video_download || false,
       allow_selecting_files: true,
       second_domain_for_dl: body.second_domain_for_dl || false,
-      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/poster.jpg',
-      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.0/images/music.jpg',
+      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/poster.jpg',
+      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/music.jpg',
       disable_audio_download: body.disable_audio_download || false,
       jsdelivr_cdn_src: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN',
       render_head_md: true,
@@ -307,7 +307,7 @@ async function servePage(request) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GDI Generator — Google Drive Index v2.5.0</title>
+  <title>GDI Generator — Google Drive Index v2.5.1</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <style>
@@ -383,7 +383,7 @@ async function servePage(request) {
   <div class="text-center mb-4">
     <h4 class="fw-bold mb-1"><i class="bi bi-gear-fill me-2" style="color:var(--accent)"></i>Google Drive Index — Generator</h4>
     <p style="font-size:13px;color:var(--muted);">Fill in the form below to generate your ready-to-deploy <code>worker.js</code>.</p>
-    <span style="font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;">v2.5.0</span>
+    <span style="font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;">v2.5.1</span>
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
@@ -462,6 +462,19 @@ async function servePage(request) {
           <label class="form-label">Redirect URL from browser <span class="text-danger">*</span></label>
           <input type="text" class="form-control" id="f-auth-code" placeholder="http://localhost/?code=4/0AXXXXor paste just the code">
           <div class="form-text">Paste the full URL from your browser address bar after Google redirects, or just the <code>code=</code> value.</div>
+          <div class="mt-2 d-flex align-items-center gap-2 flex-wrap">
+            <button class="btn btn-ghost btn-sm" onclick="fetchRefreshToken()" id="fetch-rt-btn">
+              <i class="bi bi-key me-1"></i> Get Refresh Token
+            </button>
+            <span id="fetch-rt-spinner" style="display:none;">
+              <span class="spinner-border spinner-sm text-info" role="status"></span>
+              <span style="font-size:12px;color:var(--muted);margin-left:4px;">Exchanging code\u2026</span>
+            </span>
+          </div>
+          <div id="fetch-rt-err" style="display:none;font-size:12px;color:var(--red);margin-top:6px;"></div>
+          <div id="fetch-rt-ok" style="display:none;margin-top:8px;" class="success-box">
+            <div style="font-size:12px;font-weight:600;margin-bottom:4px;"><i class="bi bi-check-circle-fill text-success me-1"></i>Refresh token saved to the field below.</div>
+          </div>
         </div>
       </div>
 
@@ -863,10 +876,10 @@ async function getDiscoverAccessToken() {
     let sa;
     try { sa = JSON.parse(saJson); } catch(_) { throw new Error('Invalid Service Account JSON.'); }
     const iat = Math.floor(Date.now() / 1000);
-    const toB64 = s => s.replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+    const toB64 = s => s.split('+').join('-').split('/').join('_').split('=').join('');
     const encH = toB64(btoa(JSON.stringify({ alg:'RS256', typ:'JWT' })));
     const encP = toB64(btoa(JSON.stringify({ iss:sa.client_email, scope:'https://www.googleapis.com/auth/drive', aud:'https://oauth2.googleapis.com/token', exp:iat+3600, iat })));
-    const pemLines = sa.private_key.split('\n').map(function(l){return l.trim();}).filter(function(l){return l && !l.startsWith('---');}).join('');
+    const pemLines = sa.private_key.split('\\n').map(function(l){return l.trim();}).filter(function(l){return l && !l.startsWith('---');}).join('');
     const der = Uint8Array.from(atob(pemLines), function(c){return c.charCodeAt(0);}).buffer;
     const key = await crypto.subtle.importKey('pkcs8', der, { name:'RSASSA-PKCS1-v1_5', hash:'SHA-256' }, false, ['sign']);
     const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(encH+'.'+encP));
@@ -949,7 +962,6 @@ function addDiscoveredDrives() {
   if (!checked.length) return;
   checked.forEach(cb => addDrive(cb.value, cb.dataset.name));
   document.getElementById('discover-section').style.display = 'none';
-  document.getElementById('discover-token').value = '';
   document.getElementById('discover-results').innerHTML = '';
 }
 
@@ -1069,6 +1081,51 @@ function toggleLogin(on) {
 }
 function toggleGoogleLogin(on) {
   document.getElementById('google-login-fields').style.display = on ? 'block' : 'none';
+}
+
+// ── Get Refresh Token ─────────────────────────────────────────────
+async function fetchRefreshToken() {
+  const errEl = document.getElementById('fetch-rt-err');
+  const okEl = document.getElementById('fetch-rt-ok');
+  const spinner = document.getElementById('fetch-rt-spinner');
+  const btn = document.getElementById('fetch-rt-btn');
+  errEl.style.display = 'none';
+  okEl.style.display = 'none';
+
+  const cid = v('f-client-id'), cs = v('f-client-secret');
+  if (!cid) { errEl.textContent = 'Enter your Client ID first (Step 2).'; errEl.style.display = 'block'; return; }
+  if (!cs) { errEl.textContent = 'Enter your Client Secret first (Step 2).'; errEl.style.display = 'block'; return; }
+  const raw = v('f-auth-code');
+  if (!raw) { errEl.textContent = 'Paste the redirect URL from Google (or the auth code) first.'; errEl.style.display = 'block'; return; }
+
+  let authCode = raw;
+  if (authCode.startsWith('http')) {
+    try { authCode = new URL(authCode).searchParams.get('code') || authCode; } catch(_){}
+  }
+
+  btn.disabled = true;
+  spinner.style.display = 'inline-flex';
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code: authCode, client_id: cid, client_secret: cs, redirect_uri: 'http://localhost', grant_type: 'authorization_code' })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error_description || d.error);
+    if (!d.refresh_token) throw new Error('No refresh_token returned. Use a fresh auth code — each code can only be used once.');
+    document.getElementById('f-refresh-token').value = d.refresh_token;
+    const rtSec = document.getElementById('already-have-token');
+    if (rtSec) rtSec.style.display = 'block';
+    okEl.style.display = 'block';
+    saveData();
+  } catch(e) {
+    errEl.textContent = 'Error: ' + e.message;
+    errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+  }
 }
 
 // ── Google auth window ────────────────────────────────────────────
