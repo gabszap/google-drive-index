@@ -291,7 +291,7 @@ If none of the per-drive credential keys are present, the drive falls back to th
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `theme` | string | `"darkly"` | Bootstrap/Bootswatch theme name. Options: `darkly`, `flatly`, `slate`, `cyborg`, `journal`, `lumen`, `materia`, `minty`, `pulse`, `sandstone`, `simplex`, `sketchy`, `solar`, `spacelab`, `superhero`, `united`, `yeti`, `quartz`, `morph`, `vapor`, `zephyr` |
-| `version` | string | `"2.5.0"` | Do not change — used for CDN asset versioning |
+| `version` | string | `"2.5.5"` | Do not change — used for CDN asset versioning |
 | `debug_mode` | bool | `false` | Show a debug panel in the page footer with live API request logs, error traces, and page info. Useful during development; disable for production. |
 | `logo_image` | bool | `true` | `true` = use an image URL for the logo; `false` = use plain text |
 | `logo_height` | string | `""` | CSS height of the logo image (e.g. `"30px"`) |
@@ -1150,7 +1150,7 @@ The following features are under consideration for future releases:
 
 ## Changelog
 
-### v2.5.0 (Current)
+### v2.5.5 (Current)
 
 **New features:**
 - New: **Google Workspace export** — Google Docs, Sheets, and Slides now appear in file listings and can be exported via `/download.aspx?fmt=<ext>`. Supported formats: PDF, DOCX, TXT (Docs); PDF, XLSX, CSV (Sheets); PDF, PPTX (Slides). Google Forms and Sites remain excluded.
