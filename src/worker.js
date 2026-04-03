@@ -84,15 +84,15 @@ const GDOC_EXPORT_FORMATS = {
 };
 const uiConfig = {
   "theme": "darkly", // switch between themes, default set to slate, select from https://gitlab.com/GoogleDriveIndex/Google-Drive-Index
-  "version": "2.5.4", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
+  "version": "2.5.5", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
   "debug_mode": true, // set to true to show a debug panel in the footer with API requests, errors, and page info
   // If you're using Image then set to true, If you want text then set it to false
   "logo_image": true, // true if you're using image link in next option.
   "logo_height": "", // only if logo_image is true
   "logo_width": "100px", // only if logo_image is true
-  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/favicon.ico",
+  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/favicon.ico",
   // if logo is true then link otherwise just text for name
-  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/bhadoo-cloud-logo-white.svg",
+  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/bhadoo-cloud-logo-white.svg",
   "fixed_header": true, // If you want the footer to be flexible or fixed.
   "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
   "nav_link_1": "Home", // change navigation link name
@@ -122,11 +122,10 @@ const uiConfig = {
   "disable_video_download": false, // Remove Download, Copy Button on Videos
   "allow_selecting_files": true, // Disable Selecting Files to Download in Bulk
   "second_domain_for_dl": false, // If you want to display other URL for Downloading to protect your main domain.
-  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
-  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
+  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
+  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
   "disable_audio_download": false, // Set this to true to hide download button on audio player
-  "jsdelivr_cdn_src": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN", // CDN base — jsDelivr (primary)
-  "github_cdn_src": "https://raw.githubusercontent.com/PBhadoo/Google-Drive-Index-CDN", // CDN base — GitHub raw (fallback if jsDelivr unavailable)
+  "cdn": "jsdelivr", // CDN source for app assets: "jsdelivr" or "github" (raw.githubusercontent.com)
   "render_head_md": true, // Render Head.md
   "render_readme_md": true, // Render Readme.md
   "unauthorized_owner_link": "https://telegram.dog/Telegram", // Unauthorized Error Page Link to Owner
@@ -146,24 +145,22 @@ const player_config = {
 // DON'T TOUCH BELOW THIS UNLESS YOU KNOW WHAT YOU'RE DOING
 const gds = [];
 const drive_list = authConfig.roots.map(it => it.id);
-const cdn_base = uiConfig.jsdelivr_cdn_src + '@v' + uiConfig.version;
-const cdn_base_gh = (uiConfig.github_cdn_src || 'https://raw.githubusercontent.com/PBhadoo/Google-Drive-Index-CDN') + '/v' + uiConfig.version;
+const cdn_bases = {
+  jsdelivr: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v' + uiConfig.version,
+  github: 'https://raw.githubusercontent.com/PBhadoo/Google-Drive-Index-CDN/v' + uiConfig.version,
+};
+const cdn_base = cdn_bases[uiConfig.cdn] || cdn_bases.jsdelivr;
 const dev_mode = environment !== 'production';
-let app_js_file, app_js_file_gh;
+let app_js_file;
 if (environment === 'production') {
   app_js_file = cdn_base + '/src/app.min.js';
-  app_js_file_gh = cdn_base_gh + '/src/app.min.js';
 } else if (environment === 'development') {
   app_js_file = '/src/app.min.js';
-  app_js_file_gh = null;
 } else if (environment === 'local') {
   app_js_file = 'http://127.0.0.1:5500/src/app.js';
-  app_js_file_gh = null;
 }
 const css_file = dev_mode ? '/assets/gdi.min.css' : cdn_base + '/assets/gdi.min.css';
-const css_file_gh = dev_mode ? null : cdn_base_gh + '/assets/gdi.min.css';
 const homepage_js_file = dev_mode ? '/assets/homepage.min.js' : cdn_base + '/assets/homepage.min.js';
-const homepage_js_file_gh = dev_mode ? null : cdn_base_gh + '/assets/homepage.min.js';
 
 // Safely embed any object as JSON inside a <script> tag.
 // JSON.stringify alone does not escape "</script>", which allows an attacker
@@ -184,7 +181,7 @@ function html(current_drive_order = 0, model = {}) {
   <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-  <link rel="stylesheet" href="${css_file}"${css_file_gh ? ` onerror="this.onerror=null;this.href='${css_file_gh}'"` : ''}>
+  <link rel="stylesheet" href="${css_file}">
   <script>
   window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
   window.MODEL = JSON.parse('${htmlSafeJSON(model)}');
@@ -193,7 +190,7 @@ function html(current_drive_order = 0, model = {}) {
   window.player_config = JSON.parse('${htmlSafeJSON(player_config)}');
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
-  <script src="${app_js_file}"${app_js_file_gh ? ` onerror="this.onerror=null;var s=document.createElement('script');s.src='${app_js_file_gh}';document.head.appendChild(s)"` : ''}></script>
+  <script src="${app_js_file}"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js"></script>
 </head>
 <body>
@@ -218,7 +215,7 @@ const homepage = `<!DOCTYPE html>
   <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-  <link rel="stylesheet" href="${css_file}"${css_file_gh ? ` onerror="this.onerror=null;this.href='${css_file_gh}'"` : ''}>
+  <link rel="stylesheet" href="${css_file}">
   <script>
     window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
     window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
@@ -260,7 +257,7 @@ const homepage = `<!DOCTYPE html>
     <span>&copy; ${uiConfig.copyright_year} <a href="${uiConfig.company_link}" target="_blank">${uiConfig.company_name}</a></span>
   </footer>
 
-  <script src="${homepage_js_file}"${homepage_js_file_gh ? ` onerror="this.onerror=null;var s=document.createElement('script');s.src='${homepage_js_file_gh}';document.head.appendChild(s)"` : ''}></script>
+  <script src="${homepage_js_file}"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
   <script>
     function toggleThemeHP() {
@@ -685,7 +682,6 @@ async function handleRequest(request, event) {
   const hostname = url.hostname;
   if (path == '/sw.js') {
     let swResp = await fetch(cdn_base + '/sw.js');
-    if (!swResp.ok) swResp = await fetch(cdn_base_gh + '/sw.js');
     if (!swResp.ok) {
       return new Response('// service worker unavailable', {
         status: 200,
@@ -2193,7 +2189,6 @@ async function download(id, range = '', inline, exportFmt = null) {
   // serve the "downloads disabled" page immediately — no Google API call needed.
   if (uiConfig.second_domain_for_dl === true) {
     let res = await fetch(cdn_base + '/assets/disable_download.html');
-    if (!res.ok) res = await fetch(cdn_base_gh + '/assets/disable_download.html');
     return new Response(await res.text(), {
       headers: { "content-type": "text/html;charset=UTF-8" },
     });

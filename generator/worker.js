@@ -1,4 +1,4 @@
-// GDI Generator Worker v2.5.4
+// GDI Generator Worker v2.5.5
 // Generates a configured worker.js for Google Drive Index
 
 const WORKER_JS_URL = 'https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/master/src/worker.js?ref_type=heads';
@@ -216,13 +216,13 @@ async function handleGenerate(request) {
     // Build uiConfig object from form fields
     const uiConfig = {
       theme: body.theme || 'darkly',
-      version: '2.5.4',
+      version: '2.5.5',
       debug_mode: body.debug_mode || false,
       logo_image: true,
       logo_height: '',
       logo_width: '100px',
-      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/favicon.ico',
-      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/bhadoo-cloud-logo-white.svg',
+      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/favicon.ico',
+      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/bhadoo-cloud-logo-white.svg',
       fixed_header: true,
       header_padding: '80',
       nav_link_1: 'Home',
@@ -252,11 +252,10 @@ async function handleGenerate(request) {
       disable_video_download: body.disable_video_download || false,
       allow_selecting_files: true,
       second_domain_for_dl: body.second_domain_for_dl || false,
-      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/poster.jpg',
-      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.4/images/music.jpg',
+      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/poster.jpg',
+      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/music.jpg',
       disable_audio_download: body.disable_audio_download || false,
-      jsdelivr_cdn_src: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN',
-      github_cdn_src: 'https://raw.githubusercontent.com/PBhadoo/Google-Drive-Index-CDN',
+      cdn: 'jsdelivr', // CDN source for app assets: "jsdelivr" or "github" (raw.githubusercontent.com)
       render_head_md: true,
       render_readme_md: body.render_readme_md !== false,
       unauthorized_owner_link: body.contact_link || 'https://telegram.dog/Telegram',
@@ -308,7 +307,7 @@ async function servePage(request) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GDI Generator — Google Drive Index v2.5.4</title>
+  <title>GDI Generator — Google Drive Index v2.5.5</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <style>
