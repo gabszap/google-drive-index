@@ -1,4 +1,4 @@
-// GDI Generator Worker v2.5.1
+// GDI Generator Worker v2.5.2
 // Generates a configured worker.js for Google Drive Index
 
 const WORKER_JS_URL = 'https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/master/src/worker.js?ref_type=heads';
@@ -216,13 +216,13 @@ async function handleGenerate(request) {
     // Build uiConfig object from form fields
     const uiConfig = {
       theme: body.theme || 'darkly',
-      version: '2.5.1',
+      version: '2.5.2',
       debug_mode: body.debug_mode || false,
       logo_image: true,
       logo_height: '',
       logo_width: '100px',
-      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/favicon.ico',
-      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/bhadoo-cloud-logo-white.svg',
+      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/favicon.ico',
+      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/bhadoo-cloud-logo-white.svg',
       fixed_header: true,
       header_padding: '80',
       nav_link_1: 'Home',
@@ -252,8 +252,8 @@ async function handleGenerate(request) {
       disable_video_download: body.disable_video_download || false,
       allow_selecting_files: true,
       second_domain_for_dl: body.second_domain_for_dl || false,
-      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/poster.jpg',
-      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/music.jpg',
+      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/poster.jpg',
+      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/music.jpg',
       disable_audio_download: body.disable_audio_download || false,
       jsdelivr_cdn_src: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN',
       render_head_md: true,
@@ -307,7 +307,7 @@ async function servePage(request) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GDI Generator — Google Drive Index v2.5.1</title>
+  <title>GDI Generator — Google Drive Index v2.5.2</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <style>
@@ -383,7 +383,7 @@ async function servePage(request) {
   <div class="text-center mb-4">
     <h4 class="fw-bold mb-1"><i class="bi bi-gear-fill me-2" style="color:var(--accent)"></i>Google Drive Index — Generator</h4>
     <p style="font-size:13px;color:var(--muted);">Fill in the form below to generate your ready-to-deploy <code>worker.js</code>.</p>
-    <span style="font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;">v2.5.1</span>
+    <span style="font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;">v2.5.2</span>
   </div>
 
   <!-- ═══════════════════════════════════════════════════════
@@ -574,7 +574,7 @@ async function servePage(request) {
         <label class="form-label">AES-256 Session Key</label>
         <div class="key-wrap">
           <input type="text" class="form-control" id="f-crypto-key" readonly>
-          <button class="key-regen" onclick="regenKey('f-crypto-key',32)"><i class="bi bi-arrow-clockwise"></i> New</button>
+          <button class="key-regen" onclick="regenKey('f-crypto-key',16)"><i class="bi bi-arrow-clockwise"></i> New</button>
         </div>
       </div>
       <div>
@@ -1295,7 +1295,7 @@ function clearSaved() {
   PERSIST.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   document.getElementById('f-site-name').value = 'Google Drive Index';
   document.getElementById('f-login-days').value = '7';
-  regenKey('f-crypto-key', 32);
+  regenKey('f-crypto-key', 16);
   regenKey('f-hmac-key', 64);
   alert('Saved data cleared.');
 }
@@ -1304,7 +1304,7 @@ PERSIST.forEach(id => { const el = document.getElementById(id); if (el) el.addEv
 // ── Init ──────────────────────────────────────────────────────────
 document.getElementById('yr').textContent = new Date().getFullYear();
 loadData();
-if (!v('f-crypto-key')) regenKey('f-crypto-key', 32);
+if (!v('f-crypto-key')) regenKey('f-crypto-key', 16);
 if (!v('f-hmac-key')) regenKey('f-hmac-key', 64);
 if (!document.querySelectorAll('.drive-row').length) addDrive('root', 'My Drive');
 <\/script>

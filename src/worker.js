@@ -1,5 +1,5 @@
 // Software: GDI-JS
-// Version: 2.5.1
+// Version: 2.5.2
 // Author: Parveen Bhadoo
 // Website: https://gdi.js.org
 
@@ -28,7 +28,7 @@ const authConfig = {
   "disable_anonymous_download": false, // disables direct links without session
   "file_link_expiry": 7, // expire file link in set number of days
   "search_all_drives": true, // search all of your drives instead of current drive if set to true
-  "enable_login": false, // set to true if you want to add login system
+  "enable_login": true, // set to true if you want to add login system
   "enable_signup": false, // set to true if you want to add signup system
   "enable_social_login": false, // set to true if you want to add social login system
   "google_client_id_for_login": "", // Google Client ID for Login
@@ -84,15 +84,15 @@ const GDOC_EXPORT_FORMATS = {
 };
 const uiConfig = {
   "theme": "darkly", // switch between themes, default set to slate, select from https://gitlab.com/GoogleDriveIndex/Google-Drive-Index
-  "version": "2.5.1", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
+  "version": "2.5.2", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
   "debug_mode": true, // set to true to show a debug panel in the footer with API requests, errors, and page info
   // If you're using Image then set to true, If you want text then set it to false
   "logo_image": true, // true if you're using image link in next option.
   "logo_height": "", // only if logo_image is true
   "logo_width": "100px", // only if logo_image is true
-  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/favicon.ico",
+  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/favicon.ico",
   // if logo is true then link otherwise just text for name
-  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/bhadoo-cloud-logo-white.svg",
+  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/bhadoo-cloud-logo-white.svg",
   "fixed_header": true, // If you want the footer to be flexible or fixed.
   "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
   "nav_link_1": "Home", // change navigation link name
@@ -122,8 +122,8 @@ const uiConfig = {
   "disable_video_download": false, // Remove Download, Copy Button on Videos
   "allow_selecting_files": true, // Disable Selecting Files to Download in Bulk
   "second_domain_for_dl": false, // If you want to display other URL for Downloading to protect your main domain.
-  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
-  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.1/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
+  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
+  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.2/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
   "disable_audio_download": false, // Set this to true to hide download button on audio player
   "jsdelivr_cdn_src": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN", // CDN repo base URL (GitHub via jsDelivr)
   "render_head_md": true, // Render Head.md
@@ -1578,10 +1578,14 @@ async function handleSearch(request, gd, user_ip = '') {
     const encryptedId = await encryptString(id);
     const encryptedDriveId = await encryptString(driveId);
     const link = await generateLink(id, user_ip);
+    // rootIdx: index in authConfig.roots if this file's shared drive is a configured root,
+    // otherwise -1 (My Drive file or file in a drive not in roots).
+    const rootIdx = driveId ? drive_list.indexOf(driveId) : -1;
     return {
       ...fileWithoutId,
       id: encryptedId,
       driveId: encryptedDriveId,
+      rootIdx,
       link: link,
     };
   }));
