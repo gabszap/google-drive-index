@@ -1,9 +1,28 @@
 {
   "name": "@googledrive/index",
-  "version": "2.5.5",
+  "version": "2.5.6",
   "description": "Google Drive Index - A serverless Google Drive directory listing on Cloudflare Workers",
   "private": false,
   "main": "src/worker.js",
+  "files": [
+    "src/worker.js",
+    "src/app.js",
+    "src/app.min.js",
+    "assets/gdi.css",
+    "assets/gdi.min.css",
+    "assets/homepage.js",
+    "assets/homepage.min.js",
+    "assets/download_error.html",
+    "assets/disable_download.html",
+    "images/favicon.ico",
+    "images/bhadoo-cloud-logo-white.svg",
+    "images/poster.jpg",
+    "images/music.jpg",
+    "sw.js",
+    "generator/worker.js",
+    "schema.sql",
+    "wrangler.toml"
+  ],
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
@@ -16,8 +35,8 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "precommit": "npm run check",
-    "build:cdn": "node scripts/build-cdn.js",
-    "release:cdn": "npm run build:cdn && echo \"\\nDone! Now commit the CDN repo and tag a GitHub release on PBhadoo/Google-Drive-Index-CDN as v$(node -p \\\"require('./package.json').version\\\")\""
+    "build": "node scripts/build.js",
+    "prepublishOnly": "npm run build"
   },
   "keywords": [
     "google-drive",

@@ -2,9 +2,9 @@
 
 A fast, modern, serverless Google Drive directory listing powered by **Cloudflare Workers**. Browse, search, stream, and share your Google Drive files through a beautiful web interface — no server required.
 
-[![jsDelivr Hits/Month](https://data.jsdelivr.com/v1/package/gh/PBhadoo/Google-Drive-Index-CDN/badge/month)](https://www.jsdelivr.com/package/gh/PBhadoo/Google-Drive-Index-CDN)
-[![jsDelivr Hits/Week](https://data.jsdelivr.com/v1/package/gh/PBhadoo/Google-Drive-Index-CDN/badge/week)](https://www.jsdelivr.com/package/gh/PBhadoo/Google-Drive-Index-CDN)
-[![jsDelivr Rank](https://data.jsdelivr.com/v1/package/gh/PBhadoo/Google-Drive-Index-CDN/badge/rank)](https://www.jsdelivr.com/package/gh/PBhadoo/Google-Drive-Index-CDN)
+[![npm version](https://img.shields.io/npm/v/@googledrive/index.svg)](https://www.npmjs.com/package/@googledrive/index)
+[![jsDelivr Hits/Month](https://data.jsdelivr.com/v1/package/npm/@googledrive/index/badge/month)](https://www.jsdelivr.com/package/npm/@googledrive/index)
+[![jsDelivr Hits/Week](https://data.jsdelivr.com/v1/package/npm/@googledrive/index/badge/week)](https://www.jsdelivr.com/package/npm/@googledrive/index)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -131,7 +131,7 @@ Google Drive API
 - Worker caches drive initialisation in memory (warm starts are fast)
 - File IDs are **encrypted** before being sent to the browser; the browser never sees real Google Drive IDs
 - Download links are **HMAC-signed + time-limited** (default 7 days)
-- Assets (CSS/JS) are served from **jsDelivr** via the CDN repo so Worker CPU time is not wasted on static files
+- Assets (CSS/JS) are served from **jsDelivr** via the npm package so Worker CPU time is not wasted on static files
 
 ---
 
@@ -291,7 +291,7 @@ If none of the per-drive credential keys are present, the drive falls back to th
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `theme` | string | `"darkly"` | Bootstrap/Bootswatch theme name. Options: `darkly`, `flatly`, `slate`, `cyborg`, `journal`, `lumen`, `materia`, `minty`, `pulse`, `sandstone`, `simplex`, `sketchy`, `solar`, `spacelab`, `superhero`, `united`, `yeti`, `quartz`, `morph`, `vapor`, `zephyr` |
-| `version` | string | `"2.5.5"` | Do not change — used for CDN asset versioning |
+| `version` | string | `CDN_VERSION` | Set automatically by build script — used for npm CDN asset versioning |
 | `debug_mode` | bool | `false` | Show a debug panel in the page footer with live API request logs, error traces, and page info. Useful during development; disable for production. |
 | `logo_image` | bool | `true` | `true` = use an image URL for the logo; `false` = use plain text |
 | `logo_height` | string | `""` | CSS height of the logo image (e.g. `"30px"`) |
@@ -882,25 +882,31 @@ For faster frontend iteration, set `environment = 'local'` in `worker.js` and op
 
 ## Build Process (CDN Assets)
 
-GDI's frontend assets (CSS, JS, images) are served from [jsDelivr](https://www.jsdelivr.com/) via the companion CDN repository:
+GDI's frontend assets (CSS, JS, images) are bundled inside the npm package and served from [jsDelivr](https://www.jsdelivr.com/) via the npm CDN:
 
-**[PBhadoo/Google-Drive-Index-CDN](https://github.com/PBhadoo/Google-Drive-Index-CDN)** — static assets only (CSS, JS, images). Served via jsDelivr at `https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@{version}/...`. This repo is the CDN source; the main worker logic lives here in **[GoogleDriveIndex/Google-Drive-Index](https://gitlab.com/GoogleDriveIndex/Google-Drive-Index)**.
-
-To build a new CDN release:
-
-```bash
-npm run build:cdn    # Minify and copy to ../Google-Drive-Index-CDN/
-npm run release:cdn  # Same as build:cdn + prompts to tag the CDN repo
+```
+https://cdn.jsdelivr.net/npm/@googledrive/index@{version}/
 ```
 
-**What it does:**
-1. Minifies `src/app.js` → `src/app.min.js` using esbuild
-2. Minifies `assets/homepage.js` → `assets/homepage.min.js`
-3. Minifies `assets/gdi.css` → `assets/gdi.min.css`
-4. Copies all assets + images to the CDN repo directory
-5. Outputs the jsDelivr URLs for the new version
+All static files (`src/app.min.js`, `assets/gdi.min.css`, `assets/homepage.min.js`, `images/`, `sw.js`) live in this repo and are published to npm with each release. No separate CDN repository is needed.
 
-After tagging the CDN repo, update `"version"` in `uiConfig` to the new tag.
+To build and release:
+
+```bash
+npm run build    # Patch CDN_VERSION, minify JS/CSS, output built files into repo
+git add src/app.min.js assets/gdi.min.css assets/homepage.min.js sw.js
+git commit -m "Release v2.5.6"
+git tag v2.5.6 && git push && git push --tags
+npm publish --access public
+```
+
+**What `npm run build` does:**
+1. Reads version from `package.json` and patches `CDN_VERSION` in `src/worker.js` and `GDI_VERSION` in `generator/worker.js`
+2. Minifies `src/app.js` → `src/app.min.js` using esbuild
+3. Minifies `assets/homepage.js` → `assets/homepage.min.js`
+4. Minifies `assets/gdi.css` → `assets/gdi.min.css`
+
+After publishing, jsDelivr picks up the new version within minutes — no tag propagation delay.
 
 ---
 
@@ -1150,7 +1156,20 @@ The following features are under consideration for future releases:
 
 ## Changelog
 
-### v2.5.5 (Current)
+### v2.5.6 (Current)
+
+**Bug fixes:**
+- Fixed: Search result click for files in unconfigured shared drives (`rootIdx = -2`) navigated to `/fallback?id=...` but failed with 400 — `getQueryVariable` returned the URL-encoded ID (`%2B` instead of `+`), causing `decryptString` to fail. Fixed with `decodeURIComponent`.
+
+**CDN / release:**
+- CDN migrated from separate GitHub CDN repo to npm package (`@googledrive/index`) — assets now served via `cdn.jsdelivr.net/npm/@googledrive/index@{version}/`. No separate CDN repository needed.
+- `CDN_VERSION` replaces `CDN_SHA` — single version string drives all CDN URLs; auto-patched by `npm run build` from `package.json`.
+- Added `files` field to `package.json` so only deployable files are included in the npm package.
+- `npm run build` now patches version strings, minifies CSS/JS, and prepares the repo for `npm publish`.
+
+---
+
+### v2.5.5
 
 **New features:**
 - New: **Google Workspace export** — Google Docs, Sheets, and Slides now appear in file listings and can be exported via `/download.aspx?fmt=<ext>`. Supported formats: PDF, DOCX, TXT (Docs); PDF, XLSX, CSV (Sheets); PDF, PPTX (Slides). Google Forms and Sites remain excluded.

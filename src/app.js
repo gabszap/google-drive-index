@@ -1,4 +1,4 @@
-// v2.5.5 — Classic Design System
+// v2.5.6 — Classic Design System
 
 // ============================================================================
 // FILE TYPE CONSTANTS - Centralized file extension mappings
@@ -386,7 +386,7 @@ function render(path) {
     if (path.includes('/fallback')) {
         window.scroll_status = { event_bound: false, loading_lock: false };
         const can_preview = getQueryVariable('a');
-        const id = getQueryVariable('id');
+        const id = decodeURIComponent(getQueryVariable('id') || '');
         if (can_preview) return fallback(id, true);
         else return list(null, id, true);
     } else if (window.MODEL.is_search_page) {

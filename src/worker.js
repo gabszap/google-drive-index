@@ -1,5 +1,5 @@
 // Software: GDI-JS
-// Version: 2.5.5
+// Version: 2.5.6
 // Author: Parveen Bhadoo
 // Website: https://gdi.js.org
 
@@ -13,6 +13,7 @@ const domains_for_dl = ['']; // add multiple cloudflare addresses to balance the
 const domain_for_dl = domains_for_dl[Math.floor(Math.random() * domains_for_dl.length)]; // DO NOT TOUCH THIS
 const blocked_region = ['']; // add regional codes seperated by comma, eg. ['IN', 'US', 'PK']
 const blocked_asn = []; // add ASN numbers from http://www.bgplookingglass.com/list-of-autonomous-system-numbers, eg. [16509, 12345]
+const CDN_VERSION = '2.5.6'; // auto-updated by npm run build
 const authConfig = {
   "siteName": "GDI Test", // Website name
   "client_id": "58094879805-4654k2k5nqdid5bavft7fvea5u9po0t1.apps.googleusercontent.com", // Client id from Google Cloud Console
@@ -84,15 +85,15 @@ const GDOC_EXPORT_FORMATS = {
 };
 const uiConfig = {
   "theme": "darkly", // switch between themes, default set to slate, select from https://gitlab.com/GoogleDriveIndex/Google-Drive-Index
-  "version": "2.5.5", // don't touch this one. get latest code using generator at https://bdi-generator.hashhackers.com
+  "version": CDN_VERSION, // auto-updated by build script — get latest code using generator at https://bdi-generator.hashhackers.com
   "debug_mode": true, // set to true to show a debug panel in the footer with API requests, errors, and page info
   // If you're using Image then set to true, If you want text then set it to false
   "logo_image": true, // true if you're using image link in next option.
   "logo_height": "", // only if logo_image is true
   "logo_width": "100px", // only if logo_image is true
-  "favicon": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/favicon.ico",
+  "favicon": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/favicon.ico',
   // if logo is true then link otherwise just text for name
-  "logo_link_name": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/bhadoo-cloud-logo-white.svg",
+  "logo_link_name": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/bhadoo-cloud-logo-white.svg',
   "fixed_header": true, // If you want the footer to be flexible or fixed.
   "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
   "nav_link_1": "Home", // change navigation link name
@@ -122,8 +123,8 @@ const uiConfig = {
   "disable_video_download": false, // Remove Download, Copy Button on Videos
   "allow_selecting_files": true, // Disable Selecting Files to Download in Bulk
   "second_domain_for_dl": false, // If you want to display other URL for Downloading to protect your main domain.
-  "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
-  "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
+  "poster": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/poster.jpg', // Video poster URL or see Readme to how to load from Drive
+  "audioposter": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/music.jpg', // Video poster URL or see Readme to how to load from Drive
   "disable_audio_download": false, // Set this to true to hide download button on audio player
   "render_head_md": true, // Render Head.md
   "render_readme_md": true, // Render Readme.md
@@ -144,18 +145,16 @@ const player_config = {
 // DON'T TOUCH BELOW THIS UNLESS YOU KNOW WHAT YOU'RE DOING
 const gds = [];
 const drive_list = authConfig.roots.map(it => it.id);
-const cdn_base = 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v' + uiConfig.version;
+const cdn_base = 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION;
 const dev_mode = environment !== 'production';
 let app_js_file;
-if (environment === 'production') {
-  app_js_file = cdn_base + '/src/app.min.js';
-} else if (environment === 'development') {
-  app_js_file = '/src/app.min.js';
-} else if (environment === 'local') {
+if (environment === 'local') {
   app_js_file = 'http://127.0.0.1:5500/src/app.js';
+} else {
+  app_js_file = cdn_base + '/src/app.min.js';
 }
-const css_file = dev_mode ? '/assets/gdi.min.css' : cdn_base + '/assets/gdi.min.css';
-const homepage_js_file = dev_mode ? '/assets/homepage.min.js' : cdn_base + '/assets/homepage.min.js';
+const css_file = environment === 'local' ? 'http://127.0.0.1:5500/assets/gdi.css' : cdn_base + '/assets/gdi.min.css';
+const homepage_js_file = environment === 'local' ? 'http://127.0.0.1:5500/assets/homepage.js' : cdn_base + '/assets/homepage.min.js';
 
 // Safely embed any object as JSON inside a <script> tag.
 // JSON.stringify alone does not escape "</script>", which allows an attacker
