@@ -54,7 +54,7 @@ if (patchedWorker !== workerSrc) {
 const genPath = path.join(ROOT, 'generator', 'worker.js');
 const genSrc = fs.readFileSync(genPath, 'utf8');
 const patchedGen = genSrc
-  .replace(/const GDI_VERSION = '[^']*';/, `const GDI_VERSION = '${version}'; // auto-updated by build script`)
+  .replace(/const GDI_VERSION = '[^']*';[^\n]*/, `const GDI_VERSION = '${version}'; // auto-updated by build script`)
   .replace(/v\d+\.\d+\.\d+/g, `v${version}`);
 if (patchedGen !== genSrc) {
   fs.writeFileSync(genPath, patchedGen);

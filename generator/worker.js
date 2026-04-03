@@ -213,7 +213,7 @@ async function handleGenerate(request) {
       roots,
     };
 
-    const GDI_VERSION = '2.5.6'; // auto-updated by build script // auto-updated by build script
+    const GDI_VERSION = '2.5.6'; // auto-updated by build script
     const cdnBase = 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + GDI_VERSION;
 
     // Build uiConfig object from form fields
