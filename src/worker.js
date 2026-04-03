@@ -125,7 +125,6 @@ const uiConfig = {
   "poster": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/poster.jpg", // Video poster URL or see Readme to how to load from Drive
   "audioposter": "https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/music.jpg", // Video poster URL or see Readme to how to load from Drive
   "disable_audio_download": false, // Set this to true to hide download button on audio player
-  "cdn": "jsdelivr", // CDN source for app assets: "jsdelivr" or "github" (raw.githubusercontent.com)
   "render_head_md": true, // Render Head.md
   "render_readme_md": true, // Render Readme.md
   "unauthorized_owner_link": "https://telegram.dog/Telegram", // Unauthorized Error Page Link to Owner
@@ -145,11 +144,7 @@ const player_config = {
 // DON'T TOUCH BELOW THIS UNLESS YOU KNOW WHAT YOU'RE DOING
 const gds = [];
 const drive_list = authConfig.roots.map(it => it.id);
-const cdn_bases = {
-  jsdelivr: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v' + uiConfig.version,
-  github: 'https://raw.githubusercontent.com/PBhadoo/Google-Drive-Index-CDN/v' + uiConfig.version,
-};
-const cdn_base = cdn_bases[uiConfig.cdn] || cdn_bases.jsdelivr;
+const cdn_base = 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v' + uiConfig.version;
 const dev_mode = environment !== 'production';
 let app_js_file;
 if (environment === 'production') {

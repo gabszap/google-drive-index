@@ -90,17 +90,6 @@ async function detectRootEntry(id, accessToken) {
   return { id, type: 'folder' };
 }
 
-// Check if jsDelivr has indexed the CDN assets for the given version.
-// Returns "jsdelivr" if available, "github" otherwise.
-async function resolveCdn(version) {
-  const url = `https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v${version}/src/app.min.js`;
-  try {
-    const resp = await fetch(url, { method: 'HEAD' });
-    if (resp.ok) return 'jsdelivr';
-  } catch (_) {}
-  return 'github';
-}
-
 async function handleGenerate(request) {
   try {
     const body = await request.json();
@@ -224,12 +213,8 @@ async function handleGenerate(request) {
       roots,
     };
 
-    // Detect CDN availability for this version and pick the best source
     const GDI_VERSION = '2.5.5';
-    const resolvedCdn = await resolveCdn(GDI_VERSION);
-    const cdnBase = resolvedCdn === 'jsdelivr'
-      ? `https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v${GDI_VERSION}`
-      : `https://raw.githubusercontent.com/PBhadoo/Google-Drive-Index-CDN/v${GDI_VERSION}`;
+    const cdnBase = `https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v${GDI_VERSION}`;
 
     // Build uiConfig object from form fields
     const uiConfig = {
@@ -273,7 +258,6 @@ async function handleGenerate(request) {
       poster: cdnBase + '/images/poster.jpg',
       audioposter: cdnBase + '/images/music.jpg',
       disable_audio_download: body.disable_audio_download || false,
-      cdn: resolvedCdn,
       render_head_md: true,
       render_readme_md: body.render_readme_md !== false,
       unauthorized_owner_link: body.contact_link || 'https://telegram.dog/Telegram',
