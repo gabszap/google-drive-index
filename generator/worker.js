@@ -539,15 +539,12 @@ async function servePage(request) {
         </button>
       </div>
       <div id="discover-section" style="display:none;margin-top:12px;padding:12px;background:rgba(255,255,255,0.04);border-radius:8px;border:1px solid rgba(255,255,255,0.1);">
-        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
-          Paste a temporary access token to list all Shared Drives your account can access. You can get one from <a href="https://developers.google.com/oauthplayground" target="_blank" style="color:var(--accent);">OAuth Playground</a> (scope: <code>https://www.googleapis.com/auth/drive.readonly</code>).
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+          Uses the credentials you entered in Step 2 to list all Shared Drives your account can access.
         </div>
-        <div class="d-flex gap-2">
-          <input type="text" class="form-control" id="discover-token" placeholder="ya29.a0… (access token)" style="font-size:12px;font-family:monospace;">
-          <button class="btn btn-ghost btn-sm" onclick="discoverDrives()" style="white-space:nowrap;">
-            <i class="bi bi-arrow-clockwise me-1"></i> Fetch Drives
-          </button>
-        </div>
+        <button class="btn btn-ghost btn-sm" onclick="discoverDrives()">
+          <i class="bi bi-arrow-clockwise me-1"></i> Fetch Drives
+        </button>
         <div id="discover-results" style="margin-top:10px;"></div>
       </div>
       <div class="form-text mt-1">Use <code>root</code> for your personal Google Drive. For Shared Drives, paste the ID from the drive URL (e.g. <code>0AOM2i7Mi3uWIUk9PVA</code>).</div>
@@ -859,12 +856,66 @@ function toggleDiscoverSection() {
   const sec = document.getElementById('discover-section');
   sec.style.display = sec.style.display === 'none' ? 'block' : 'none';
 }
+async function getDiscoverAccessToken() {
+  if (authMethod === 'service_account') {
+    const saJson = v('f-sa-json');
+    if (!saJson) throw new Error('Paste your Service Account JSON first (Step 2).');
+    let sa;
+    try { sa = JSON.parse(saJson); } catch(_) { throw new Error('Invalid Service Account JSON.'); }
+    const iat = Math.floor(Date.now() / 1000);
+    const toB64 = s => s.replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+    const encH = toB64(btoa(JSON.stringify({ alg:'RS256', typ:'JWT' })));
+    const encP = toB64(btoa(JSON.stringify({ iss:sa.client_email, scope:'https://www.googleapis.com/auth/drive', aud:'https://oauth2.googleapis.com/token', exp:iat+3600, iat })));
+    const pemLines = sa.private_key.split('\n').map(function(l){return l.trim();}).filter(function(l){return l && !l.startsWith('---');}).join('');
+    const der = Uint8Array.from(atob(pemLines), function(c){return c.charCodeAt(0);}).buffer;
+    const key = await crypto.subtle.importKey('pkcs8', der, { name:'RSASSA-PKCS1-v1_5', hash:'SHA-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(encH+'.'+encP));
+    const jwt = encH+'.'+encP+'.'+toB64(btoa(String.fromCharCode.apply(null, new Uint8Array(sig))));
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({ grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion:jwt })
+    });
+    const d = await r.json();
+    if (!d.access_token) throw new Error(d.error_description || d.error || 'SA token exchange failed');
+    return d.access_token;
+  }
+  // OAuth: try refresh_token first, then auth_code
+  const cid = v('f-client-id'), cs = v('f-client-secret');
+  if (!cid || !cs) throw new Error('Enter your Client ID and Client Secret first (Step 2).');
+  let rt = v('f-refresh-token');
+  if (!rt) {
+    // Try exchanging the auth code — also populates the refresh token field as a bonus
+    const code = v('f-auth-code');
+    if (!code) throw new Error('Enter your refresh token or paste the redirect URL from Google (Step 2).');
+    let authCode = code;
+    if (authCode.startsWith('http')) { try { authCode = new URL(authCode).searchParams.get('code') || authCode; } catch(_){} }
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({ code:authCode, client_id:cid, client_secret:cs, redirect_uri:'http://localhost', grant_type:'authorization_code' })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error_description || d.error);
+    if (d.refresh_token) {
+      document.getElementById('f-refresh-token').value = d.refresh_token;
+      const rt_section = document.getElementById('already-have-token');
+      if (rt_section) rt_section.style.display = 'block';
+    }
+    return d.access_token;
+  }
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({ client_id:cid, client_secret:cs, refresh_token:rt, grant_type:'refresh_token' })
+  });
+  const d = await r.json();
+  if (d.error) throw new Error(d.error_description || d.error);
+  return d.access_token;
+}
 async function discoverDrives() {
-  const token = document.getElementById('discover-token').value.trim();
   const resultsEl = document.getElementById('discover-results');
-  if (!token) { resultsEl.innerHTML = '<span style="color:#f44336;font-size:12px;">Paste an access token first.</span>'; return; }
-  resultsEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">Fetching drives\u2026</span>';
+  resultsEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">Getting access token\u2026</span>';
   try {
+    const token = await getDiscoverAccessToken();
+    resultsEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">Fetching drives\u2026</span>';
     const r = await fetch('https://www.googleapis.com/drive/v3/drives?pageSize=100', {
       headers: { Authorization: 'Bearer ' + token }
     });
