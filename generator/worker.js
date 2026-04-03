@@ -132,7 +132,7 @@ async function handleGenerate(request) {
     }
 
     // Fetch worker template
-    const templateResp = await fetch(WORKER_JS_URL);
+    const templateResp = await fetch(WORKER_JS_URL + '&ts=' + Date.now());
     if (!templateResp.ok) return json({ error: 'Failed to fetch worker template. Try again in a moment.' }, 500);
     let code = await templateResp.text();
 
