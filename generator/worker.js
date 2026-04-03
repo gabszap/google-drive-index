@@ -90,6 +90,17 @@ async function detectRootEntry(id, accessToken) {
   return { id, type: 'folder' };
 }
 
+// Check if jsDelivr has indexed the CDN assets for the given version.
+// Returns "jsdelivr" if available, "github" otherwise.
+async function resolveCdn(version) {
+  const url = `https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v${version}/src/app.min.js`;
+  try {
+    const resp = await fetch(url, { method: 'HEAD' });
+    if (resp.ok) return 'jsdelivr';
+  } catch (_) {}
+  return 'github';
+}
+
 async function handleGenerate(request) {
   try {
     const body = await request.json();
@@ -213,16 +224,23 @@ async function handleGenerate(request) {
       roots,
     };
 
+    // Detect CDN availability for this version and pick the best source
+    const GDI_VERSION = '2.5.5';
+    const resolvedCdn = await resolveCdn(GDI_VERSION);
+    const cdnBase = resolvedCdn === 'jsdelivr'
+      ? `https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v${GDI_VERSION}`
+      : `https://raw.githubusercontent.com/PBhadoo/Google-Drive-Index-CDN/v${GDI_VERSION}`;
+
     // Build uiConfig object from form fields
     const uiConfig = {
       theme: body.theme || 'darkly',
-      version: '2.5.5',
+      version: GDI_VERSION,
       debug_mode: body.debug_mode || false,
       logo_image: true,
       logo_height: '',
       logo_width: '100px',
-      favicon: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/favicon.ico',
-      logo_link_name: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/bhadoo-cloud-logo-white.svg',
+      favicon: cdnBase + '/images/favicon.ico',
+      logo_link_name: cdnBase + '/images/bhadoo-cloud-logo-white.svg',
       fixed_header: true,
       header_padding: '80',
       nav_link_1: 'Home',
@@ -252,10 +270,10 @@ async function handleGenerate(request) {
       disable_video_download: body.disable_video_download || false,
       allow_selecting_files: true,
       second_domain_for_dl: body.second_domain_for_dl || false,
-      poster: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/poster.jpg',
-      audioposter: 'https://cdn.jsdelivr.net/gh/PBhadoo/Google-Drive-Index-CDN@v2.5.5/images/music.jpg',
+      poster: cdnBase + '/images/poster.jpg',
+      audioposter: cdnBase + '/images/music.jpg',
       disable_audio_download: body.disable_audio_download || false,
-      cdn: 'jsdelivr', // CDN source for app assets: "jsdelivr" or "github" (raw.githubusercontent.com)
+      cdn: resolvedCdn,
       render_head_md: true,
       render_readme_md: body.render_readme_md !== false,
       unauthorized_owner_link: body.contact_link || 'https://telegram.dog/Telegram',
