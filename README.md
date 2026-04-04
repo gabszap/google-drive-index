@@ -895,8 +895,8 @@ To build and release:
 ```bash
 npm run build    # Patch CDN_VERSION, minify JS/CSS, output built files into repo
 git add src/app.min.js assets/gdi.min.css assets/homepage.min.js sw.js
-git commit -m "Release v2.5.6"
-git tag v2.5.6 && git push && git push --tags
+git commit -m "Release v2.5.7"
+git tag v2.5.7 && git push && git push --tags
 npm publish --access public
 ```
 
@@ -1156,7 +1156,20 @@ The following features are under consideration for future releases:
 
 ## Changelog
 
-### v2.5.6 (Current)
+### v2.5.7 (Current)
+
+**Bug fixes:**
+- Fixed: Mobile search bar was hidden at ≤420px viewport width — removed `display:none` on `.gdi-nav-search`, replaced with narrowed `max-width` and hidden separator instead.
+- Fixed: Breadcrumb showed raw URL segment (e.g. `2:`) instead of the configured drive name — now maps through `window.drive_names[]` in both `generateBreadcrumb()` and `list()`.
+- Fixed: File viewer crash ("Cannot set properties of null") when `requestListPath()` was called from a file viewer page that has no `#update` / `#list` elements — switched to jQuery `$('#id').html()` which silently no-ops on missing elements.
+- Fixed: "More options" dropdown in the file viewer was clipped behind the viewer card — removed `overflow: hidden` from `.gdi-viewer-card` and `.gdi-btn-split`, added border-radius to first/last children instead.
+
+**UI:**
+- Sticky footer — debug bar and footer now pin to the bottom of the viewport on short pages and naturally follow content on long pages (`body { display:flex; flex-direction:column }` + `#content { flex:1 }`).
+
+---
+
+### v2.5.6
 
 **Bug fixes:**
 - Fixed: Search result click for files in unconfigured shared drives (`rootIdx = -2`) navigated to `/fallback?id=...` but failed with 400 — `getQueryVariable` returned the URL-encoded ID (`%2B` instead of `+`), causing `decryptString` to fail. Fixed with `decodeURIComponent`.

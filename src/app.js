@@ -1,4 +1,4 @@
-// v2.5.6 — Classic Design System
+// v2.5.7 — Classic Design System
 
 // ============================================================================
 // FILE TYPE CONSTANTS - Centralized file extension mappings
@@ -56,12 +56,13 @@ function generateBreadcrumb(path) {
         const isLast = (i === parts.length - 1);
         let decoded;
         try { decoded = decodeURIComponent(part); } catch (_) { decoded = part; }
-        const display = decoded || 'Home';
+        const rootMatch = decoded.match(/^(\d+):$/);
+        const display = rootMatch ? (window.drive_names && window.drive_names[+rootMatch[1]] || decoded) : (decoded || 'Home');
         const label = display.length > 20 ? display.slice(0, 16) + '…' : display;
         if (isLast) {
-            html += `<li class="gdi-bc-cur">${escHtml(label)}</li>`;
+            html += `<li class="gdi-bc-cur" title="${escHtml(display)}">${escHtml(label)}</li>`;
         } else {
-            html += `<li><a href="${built || '/'}">${escHtml(label)}</a></li><li class="gdi-bc-sep">/</li>`;
+            html += `<li><a href="${built ? built + '/' : '/'}" title="${escHtml(display)}">${escHtml(label)}</a></li><li class="gdi-bc-sep">/</li>`;
         }
     }
     return html;
@@ -413,7 +414,7 @@ function requestListPath(path, params, resultCallback, _unused, retries = 3, fal
     };
     const maxRetries = (retries != null && retries >= 0) ? retries : 3;
     $('#update').show();
-    document.getElementById('update').innerHTML = `<div class="gdi-alert gdi-alert-info">Connecting…</div>`;
+    $('#update').html(`<div class="gdi-alert gdi-alert-info">Connecting…</div>`);
     if (fallback) path = '/0:fallback';
 
     async function performRequest(remainingRetries) {
@@ -430,7 +431,7 @@ function requestListPath(path, params, resultCallback, _unused, retries = 3, fal
                 askPassword(path);
             } else if (res && res.data === null) {
                 document.getElementById('spinner')?.remove();
-                document.getElementById('list').innerHTML = `<div class="gdi-empty"><i class="bi bi-exclamation-circle"></i><p>Server didn't send any data.</p></div>`;
+                $('#list').html(`<div class="gdi-empty"><i class="bi bi-exclamation-circle"></i><p>Server didn't send any data.</p></div>`);
                 $('#update').hide();
             } else if (res && res.data) {
                 resultCallback(res, path, requestData);
@@ -438,12 +439,12 @@ function requestListPath(path, params, resultCallback, _unused, retries = 3, fal
             }
         } catch (err) {
             if (remainingRetries > 0) {
-                document.getElementById('update').innerHTML = `<div class="gdi-alert gdi-alert-info">Retrying… (${remainingRetries} left)</div>`;
+                $('#update').html(`<div class="gdi-alert gdi-alert-info">Retrying… (${remainingRetries} left)</div>`);
                 await sleep(2000);
                 await performRequest(remainingRetries - 1);
             } else {
-                document.getElementById('update').innerHTML = `<div class="gdi-alert gdi-alert-error">Unable to connect. Please try again.</div>`;
-                document.getElementById('list').innerHTML = `<div class="gdi-empty"><i class="bi bi-wifi-off"></i><p>${escHtml(String(err))}</p></div>`;
+                $('#update').html(`<div class="gdi-alert gdi-alert-error">Unable to connect. Please try again.</div>`);
+                $('#list').html(`<div class="gdi-empty"><i class="bi bi-wifi-off"></i><p>${escHtml(String(err))}</p></div>`);
                 $('#update').hide();
             }
         }
@@ -508,14 +509,16 @@ function list(path, id = '', fallback = false) {
             let decodedPart;
             try { decodedPart = decodeURIComponent(pathPart); } catch (_) { decodedPart = pathPart; }
             decodedPart = decodedPart.replace(/\//g, '%2F');
-            const label = decodedPart.length > 18 ? decodedPart.slice(0, 14) + '…' : decodedPart;
+            const rootMatchL = decodedPart.match(/^(\d+):$/);
+            const displayPart = rootMatchL ? (window.drive_names && window.drive_names[+rootMatchL[1]] || decodedPart) : decodedPart;
+            const label = displayPart.length > 18 ? displayPart.slice(0, 14) + '…' : displayPart;
             currentPath += pathPart + '/';
             if (!label) break;
             const isLast = (Number(i) === navarray.length - 1);
             if (isLast) {
-                bcItems += `<li class="gdi-bc-cur">${escHtml(label)}</li>`;
+                bcItems += `<li class="gdi-bc-cur" title="${escHtml(displayPart)}">${escHtml(label)}</li>`;
             } else {
-                bcItems += `<li><a href="${currentPath}">${escHtml(label)}</a></li><li class="gdi-bc-sep">/</li>`;
+                bcItems += `<li><a href="${currentPath}" title="${escHtml(displayPart)}">${escHtml(label)}</a></li><li class="gdi-bc-sep">/</li>`;
             }
         }
     }
