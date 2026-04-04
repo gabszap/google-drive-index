@@ -1,5 +1,5 @@
 // Software: GDI-JS
-// Version: 2.5.6
+// Version: 2.5.7
 // Author: Parveen Bhadoo
 // Website: https://gdi.js.org
 
