@@ -1156,7 +1156,14 @@ The following features are under consideration for future releases:
 
 ## Changelog
 
-### v2.5.7 (Current)
+### v2.5.8 (Current)
+
+**Bug fixes:**
+- Fixed: File size not shown on mobile in search results — added `data-size` attribute to the search result row-name element so the CSS pseudo-element rule can render it below the filename at ≤560px viewport width.
+
+---
+
+### v2.5.7
 
 **Bug fixes:**
 - Fixed: Mobile search bar was hidden at ≤420px viewport width — removed `display:none` on `.gdi-nav-search`, replaced with narrowed `max-width` and hidden separator instead.

@@ -1,5 +1,5 @@
 // Software: GDI-JS
-// Version: 2.5.7
+// Version: 2.5.8
 // Author: Parveen Bhadoo
 // Website: https://gdi.js.org
 
@@ -13,7 +13,7 @@ const domains_for_dl = ['']; // add multiple cloudflare addresses to balance the
 const domain_for_dl = domains_for_dl[Math.floor(Math.random() * domains_for_dl.length)]; // DO NOT TOUCH THIS
 const blocked_region = ['']; // add regional codes seperated by comma, eg. ['IN', 'US', 'PK']
 const blocked_asn = []; // add ASN numbers from http://www.bgplookingglass.com/list-of-autonomous-system-numbers, eg. [16509, 12345]
-const CDN_VERSION = '2.5.7'; // auto-updated by npm run build
+const CDN_VERSION = '2.5.8'; // auto-updated by npm run build
 const authConfig = {
   "siteName": "GDI Test", // Website name
   "client_id": "58094879805-4654k2k5nqdid5bavft7fvea5u9po0t1.apps.googleusercontent.com", // Client id from Google Cloud Console

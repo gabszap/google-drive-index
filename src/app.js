@@ -1,4 +1,4 @@
-// v2.5.7 — Classic Design System
+// v2.5.8 — Classic Design System
 
 // ============================================================================
 // FILE TYPE CONSTANTS - Centralized file extension mappings
@@ -974,7 +974,7 @@ function append_search_result_to_list(files) {
                 html += `<div class="gdi-row countitems size_items" data-name="${escHtml(item.name.toLowerCase())}" data-bytes="${rawSize}" data-date="${item['modifiedTime'] || ''}">
   ${UI.allow_selecting_files ? `<input class="gdi-row-check" type="checkbox" value="${link}">` : ''}
   <span class="gdi-row-icon">${getFileIcon(ext)}</span>
-  <span class="gdi-row-name" onclick="onSearchResultItemClick('${escHtml(item['id'])}', true, ${itemRootIdx})" data-bs-toggle="modal" data-bs-target="#SearchModel" style="cursor:pointer;">${escHtml(item.name)}</span>
+  <span class="gdi-row-name" onclick="onSearchResultItemClick('${escHtml(item['id'])}', true, ${itemRootIdx})" data-bs-toggle="modal" data-bs-target="#SearchModel" style="cursor:pointer;" data-size="${UI.display_size ? item['size'] : ''}">${escHtml(item.name)}</span>
   <span class="gdi-row-size">${UI.display_size ? item['size'] : ''}</span>
   <span class="gdi-row-date">${UI.display_time ? item['modifiedTime'] : ''}</span>
   <span class="gdi-row-acts">
