@@ -1,6 +1,6 @@
 /* ============================================================
    GDI — Google Drive Index  |  gdi.css
-   v2.5.8 — Classic Design System
+   v2.5.9 — Classic Design System
    ============================================================ */
 
 /* ── CSS Custom Properties ─────────────────────────────────── */
@@ -1042,6 +1042,11 @@ body.embed-mode #content { padding-top: 0 !important; }
   .gdi-col-date, .gdi-row-date { display: none; }
   .gdi-col-acts { width: 62px; }
   .gdi-row-acts { width: 62px; }
+  .gdi-row-name {
+    white-space: normal;
+    text-overflow: unset;
+    word-break: break-word;
+  }
 }
 @media (max-width: 560px) {
   .gdi-col-size, .gdi-row-size { display: none; }

@@ -1156,7 +1156,14 @@ The following features are under consideration for future releases:
 
 ## Changelog
 
-### v2.5.8 (Current)
+### v2.5.9 (Current)
+
+**Bug fixes:**
+- Fixed: File and folder names truncated with ellipsis on mobile — names now wrap fully in both index and search results on screens ≤768px.
+
+---
+
+### v2.5.8
 
 **Bug fixes:**
 - Fixed: File size not shown on mobile in search results — added `data-size` attribute to the search result row-name element so the CSS pseudo-element rule can render it below the filename at ≤560px viewport width.

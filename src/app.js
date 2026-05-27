@@ -1,4 +1,4 @@
-// v2.5.8 — Classic Design System
+// v2.5.9 — Classic Design System
 
 // ============================================================================
 // FILE TYPE CONSTANTS - Centralized file extension mappings
