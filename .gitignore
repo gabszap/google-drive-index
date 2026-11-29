@@ -27,6 +27,7 @@ temp/sa.json
 temp/*.json
 **/service-account*.json
 **/credentials*.json
+/pear-desktop-*.json
 
 # ===========================================
 # Cloudflare Workers
@@ -35,6 +36,8 @@ temp/*.json
 .mf/
 worker/script.js
 worker/wrangler.toml
+/worker.js
+/.drive-index-before-flatten/
 
 # ===========================================
 # Logs

@@ -1,17 +1,14 @@
 // GDI Generator Worker v2.5.9
 // Generates a configured worker.js for Google Drive Index
 
-const WORKER_JS_URL = 'https://gitlab.com/GoogleDriveIndex/Google-Drive-Index/-/raw/master/src/worker.js?ref_type=heads';
 const TOKEN_URL = 'https://www.googleapis.com/oauth2/v4/token';
 
-addEventListener('fetch', event => {
-  event.respondWith(handleRequest(event.request));
-});
+export default { fetch: handleRequest };
 
-async function handleRequest(request) {
+async function handleRequest(request, env) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { headers: corsHeaders() });
-  if (request.method === 'POST' && url.pathname === '/generate') return handleGenerate(request);
+  if (request.method === 'POST' && url.pathname === '/generate') return handleGenerate(request, env.TEMPLATE);
   return servePage(request);
 }
 
@@ -90,7 +87,7 @@ async function detectRootEntry(id, accessToken) {
   return { id, type: 'folder' };
 }
 
-async function handleGenerate(request) {
+async function handleGenerate(request, templateAssets) {
   try {
     const body = await request.json();
     const { client_id, client_secret, auth_code, refresh_token: directToken, auth_method, service_account_json } = body;
@@ -131,9 +128,8 @@ async function handleGenerate(request) {
       }
     }
 
-    // Fetch worker template
-    const templateResp = await fetch(WORKER_JS_URL + '&ts=' + Date.now());
-    if (!templateResp.ok) return json({ error: 'Failed to fetch worker template. Try again in a moment.' }, 500);
+    const templateResp = await templateAssets.fetch(new Request(new URL('/worker.js', request.url)));
+    if (!templateResp.ok) return json({ error: 'The local worker template is unavailable.' }, 500);
     let code = await templateResp.text();
 
     // Build roots and users
@@ -221,11 +217,11 @@ async function handleGenerate(request) {
       theme: body.theme || 'darkly',
       version: GDI_VERSION,
       debug_mode: body.debug_mode || false,
-      logo_image: true,
+      logo_image: false,
       logo_height: '',
       logo_width: '100px',
       favicon: cdnBase + '/images/favicon.ico',
-      logo_link_name: cdnBase + '/images/bhadoo-cloud-logo-white.svg',
+      logo_link_name: authConfig.siteName,
       fixed_header: true,
       header_padding: '80',
       nav_link_1: 'Home',
@@ -275,16 +271,16 @@ async function handleGenerate(request) {
       .replace('"__DOMAIN_FOR_DL__"', 'domain_for_dl');
 
     // Replace entire authConfig block
-    code = code.replace(/const authConfig = \{[\s\S]*?\n\};/, `const authConfig = ${configStr};`);
+    code = code.replace(/const authConfig = \{[\s\S]*?\n\};/, () => `const authConfig = ${configStr};`);
 
     // Replace entire uiConfig block
-    code = code.replace(/const uiConfig = \{[\s\S]*?\n\};/, `const uiConfig = ${uiConfigStr};`);
+    code = code.replace(/const uiConfig = \{[\s\S]*?\n\};/, () => `const uiConfig = ${uiConfigStr};`);
 
     // Inject service account JSON into serviceaccounts array
     if (isSA && sa_parsed) {
       code = code.replace(
         /const serviceaccounts = \[\];/,
-        `const serviceaccounts = [${JSON.stringify(sa_parsed, null, 2)}];`
+        () => `const serviceaccounts = [${JSON.stringify(sa_parsed, null, 2)}];`
       );
     }
 
@@ -412,7 +408,7 @@ async function servePage(request) {
         <div class="method-card" id="card-sa" onclick="setMethod('service_account')">
           <div class="method-icon">🤖</div>
           <div class="method-title">Service Account</div>
-          <div class="method-desc">Best for Shared Drives. Uses a JSON key file — no browser sign-in needed. Share the drive with the service account email and paste the JSON below.</div>
+          <div class="method-desc">Best for Shared Drives. Share the drive with the service account email and select its JSON key file below.</div>
         </div>
       </div>
     </div>
@@ -500,17 +496,20 @@ async function servePage(request) {
           <li>Go to <a href="https://console.cloud.google.com/iam-admin/serviceaccounts" target="_blank">Google Cloud Console → Service Accounts</a>.</li>
           <li>Click <strong>Create Service Account</strong>. Give it any name. Click <strong>Done</strong>.</li>
           <li>Click on the new service account → <strong>Keys</strong> tab → <strong>Add Key → Create new key → JSON</strong>. Download the file.</li>
-          <li>Open the downloaded <code>.json</code> file in a text editor, select all, and paste it below.</li>
+          <li>Select the downloaded <code>.json</code> file below.</li>
           <li><strong>Important:</strong> Share your Google Drive (or Shared Drive) with the service account email address shown in that JSON (<code>client_email</code>).</li>
         </ol>
       </div>
       <div class="sa-highlight">
-        <label class="form-label">Service Account JSON Key <span class="text-danger">*</span></label>
+        <label class="form-label" for="f-sa-file">Service account key file</label>
+        <input class="form-control" type="file" id="f-sa-file" accept=".json,application/json" aria-describedby="f-sa-file-status">
+        <div class="form-text" id="f-sa-file-status" role="status"></div>
+        <label class="form-label mt-2" for="f-sa-json">Service Account JSON Key <span class="text-danger">*</span></label>
         <textarea class="form-control" id="f-sa-json" rows="8"
           placeholder='Paste the full contents of your service account .json key file here:&#10;&#10;{&#10;  "type": "service_account",&#10;  "project_id": "...",&#10;  "private_key_id": "...",&#10;  "private_key": "-----BEGIN RSA PRIVATE KEY-----\\n...",&#10;  "client_email": "xxx@your-project.iam.gserviceaccount.com",&#10;  ...&#10;}'
           style="font-family:monospace;font-size:11px;min-height:160px;"></textarea>
         <div class="form-text mt-1">
-          <i class="bi bi-shield-check text-success me-1"></i> Your JSON is processed in the worker to generate the code — it is never logged or stored.
+          <i class="bi bi-shield-check text-success me-1"></i> The generated worker contains the key you submit.
         </div>
       </div>
     </div>
@@ -852,7 +851,29 @@ function setMethod(m) {
   document.getElementById('sa-section').style.display = m === 'service_account' ? 'block' : 'none';
   document.getElementById('creds-subtitle').textContent = m === 'oauth'
     ? 'Enter your OAuth credentials and authorize access to your drive.'
-    : 'Paste your Service Account JSON key file contents below.';
+    : 'Choose a Service Account JSON key file or paste its contents.';
+}
+
+async function loadServiceAccountFile(input, field, status) {
+  const file = input.files[0];
+  if (!file) return;
+  status.textContent = 'Reading key file…';
+  try {
+    const contents = (await file.text()).trim();
+    if (input.files[0] !== file) return;
+    const key = JSON.parse(contents);
+    if (key?.type !== 'service_account'
+      || typeof key.client_email !== 'string' || !key.client_email.trim()
+      || typeof key.private_key !== 'string' || !key.private_key.trim()) {
+      throw new Error('Invalid service account key');
+    }
+    field.value = contents;
+    status.textContent = 'Key file loaded.';
+  } catch (_) {
+    if (input.files[0] === file) status.textContent = 'Choose a valid Google service account JSON key file.';
+  } finally {
+    if (input.files[0] === file) input.value = '';
+  }
 }
 
 // ── Key generation ────────────────────────────────────────────────
@@ -1015,12 +1036,19 @@ function addDrive(id = 'root', name = 'My Drive', protect = false, perCreds = {}
           </div>
         </div>
         <div>
-          <label class="form-label" style="font-size:11px;">Service Account JSON <span style="color:var(--muted);">(alternative to OAuth above)</span></label>
-          <textarea class="form-control drive-per-sa" rows="3" placeholder='Paste service account JSON key — only if this drive uses its own SA' style="font-size:10px;font-family:monospace;">\${esc(perCreds.service_account_json||'')}</textarea>
+          <label class="form-label" for="drive-per-sa-file-\${n}">Service account key file (optional)</label>
+          <input type="file" class="form-control drive-per-sa-file" id="drive-per-sa-file-\${n}" accept=".json,application/json" aria-describedby="drive-per-sa-status-\${n}">
+          <div class="form-text drive-per-sa-status" id="drive-per-sa-status-\${n}" role="status"></div>
+          <label class="form-label mt-2" for="drive-per-sa-\${n}">Service Account JSON <span style="color:var(--muted);">(alternative to OAuth above)</span></label>
+          <textarea class="form-control drive-per-sa" id="drive-per-sa-\${n}" rows="3" placeholder='Paste service account JSON key — only if this drive uses its own SA' style="font-size:10px;font-family:monospace;">\${esc(perCreds.service_account_json||'')}</textarea>
         </div>
       </div>
     </div>
   \`;
+  const fileInput = el.querySelector('.drive-per-sa-file');
+  fileInput.addEventListener('change', () => loadServiceAccountFile(
+    fileInput, el.querySelector('.drive-per-sa'), el.querySelector('.drive-per-sa-status'),
+  ));
   document.getElementById('drives-list').appendChild(el);
 }
 function getDrives() {
@@ -1191,8 +1219,8 @@ async function handleGenerate() {
 
   if (authMethod === 'service_account') {
     const saJson = v('f-sa-json');
-    if (!saJson) { showErr('Paste your Service Account JSON key file.'); return; }
-    try { JSON.parse(saJson); } catch(e) { showErr('Invalid JSON. Make sure you pasted the full contents of the key file.'); return; }
+    if (!saJson) { showErr('Choose a Service Account JSON key file or paste its contents.'); return; }
+    try { JSON.parse(saJson); } catch(e) { showErr('Invalid JSON. Choose the key file or paste its full contents.'); return; }
     payload.service_account_json = saJson;
   } else {
     const cid = v('f-client-id'), cs = v('f-client-secret');
@@ -1304,6 +1332,10 @@ function clearSaved() {
 PERSIST.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', saveData); });
 
 // ── Init ──────────────────────────────────────────────────────────
+const saFileInput = document.getElementById('f-sa-file');
+saFileInput.addEventListener('change', () => loadServiceAccountFile(
+  saFileInput, document.getElementById('f-sa-json'), document.getElementById('f-sa-file-status'),
+));
 document.getElementById('yr').textContent = new Date().getFullYear();
 loadData();
 if (!v('f-crypto-key')) regenKey('f-crypto-key', 16);

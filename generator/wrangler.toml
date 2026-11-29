@@ -1,0 +1,11 @@
+name = "google-drive-index-generator"
+main = "worker.js"
+compatibility_date = "2026-04-01"
+
+[dev]
+port = 8788
+
+[assets]
+directory = "../src"
+binding = "TEMPLATE"
+run_worker_first = true

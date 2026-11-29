@@ -20,11 +20,14 @@
     "images/music.jpg",
     "sw.js",
     "generator/worker.js",
+    "generator/wrangler.toml",
+    "src/.assetsignore",
     "schema.sql",
     "wrangler.toml"
   ],
   "scripts": {
     "dev": "wrangler dev",
+    "dev:generator": "wrangler dev --config generator/wrangler.toml",
     "deploy": "wrangler deploy",
     "publish": "wrangler deploy",
     "start": "wrangler dev",

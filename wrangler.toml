@@ -1,6 +1,6 @@
 name = "google-drive-index"
 main = "src/worker.js"
-compatibility_date = "2024-09-23"
+compatibility_date = "2026-04-01"
 # nodejs_compat is needed ONLY for Hyperdrive + pg npm package.
 # It requires migrating the worker to ES Module format (export default { fetch }).
 # Leave commented until that migration is done.

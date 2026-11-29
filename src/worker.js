@@ -88,12 +88,12 @@ const uiConfig = {
   "version": CDN_VERSION, // auto-updated by build script — get latest code using generator at https://bdi-generator.hashhackers.com
   "debug_mode": true, // set to true to show a debug panel in the footer with API requests, errors, and page info
   // If you're using Image then set to true, If you want text then set it to false
-  "logo_image": true, // true if you're using image link in next option.
+  "logo_image": false, // true if you're using image link in next option.
   "logo_height": "", // only if logo_image is true
   "logo_width": "100px", // only if logo_image is true
   "favicon": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/favicon.ico',
   // if logo is true then link otherwise just text for name
-  "logo_link_name": 'https://cdn.jsdelivr.net/npm/@googledrive/index@' + CDN_VERSION + '/images/bhadoo-cloud-logo-white.svg',
+  "logo_link_name": authConfig.siteName,
   "fixed_header": true, // If you want the footer to be flexible or fixed.
   "header_padding": "80", // Value 80 for fixed header, Value 20 for flexible header. Required to be changed accordingly in some themes.
   "nav_link_1": "Home", // change navigation link name
@@ -154,40 +154,193 @@ if (environment === 'local') {
   app_js_file = cdn_base + '/src/app.min.js';
 }
 const css_file = environment === 'local' ? 'http://127.0.0.1:5500/assets/gdi.css' : cdn_base + '/assets/gdi.min.css';
-const homepage_js_file = environment === 'local' ? 'http://127.0.0.1:5500/assets/homepage.js' : cdn_base + '/assets/homepage.min.js';
+const archivePalette = `
+  :root {
+    color-scheme: dark;
+    --archive-bg: #101816;
+    --archive-surface: #17211e;
+    --archive-panel: #1b2b24;
+    --archive-line: #344940;
+    --archive-text: #eff7f0;
+    --archive-muted: #aebfb5;
+    --archive-accent: #a8efbd;
+    --archive-ink: #102019;
+    --archive-folder: #2b4838;
+    --archive-font: 'Segoe UI', sans-serif;
+    --archive-width: 1100px;
+    --archive-gutter: 24px;
+  }
+  :root[data-bs-theme="light"] {
+    color-scheme: light;
+    --archive-bg: #f4f7f3;
+    --archive-surface: #fff;
+    --archive-panel: #e5f1e8;
+    --archive-line: #c4d6c8;
+    --archive-text: #192920;
+    --archive-muted: #465c50;
+    --archive-accent: #176543;
+    --archive-ink: #fff;
+    --archive-folder: #d2ead9;
+  }
+  @media (max-width: 620px) {
+    :root { --archive-gutter: 12px; }
+  }
+`;
+
+const archiveBrowserStyles = `
+  :root {
+    --gdi-bg: var(--archive-bg);
+    --gdi-surface: var(--archive-surface);
+    --gdi-surface-2: var(--archive-panel);
+    --gdi-border: var(--archive-line);
+    --gdi-border-faint: var(--archive-line);
+    --gdi-text: var(--archive-text);
+    --gdi-text-muted: var(--archive-muted);
+    --gdi-text-xmuted: var(--archive-muted);
+    --gdi-accent: var(--archive-accent);
+    --gdi-accent-hover: var(--archive-accent);
+    --gdi-accent-soft: var(--archive-panel);
+    --gdi-folder: var(--archive-accent);
+    --gdi-nav-bg: var(--archive-surface);
+    --gdi-nav-text: var(--archive-text);
+    --gdi-nav-hover: var(--archive-panel);
+    --gdi-nav-border: var(--archive-line);
+    --gdi-row-hover: var(--archive-panel);
+    --gdi-radius: 12px;
+    --gdi-radius-sm: 8px;
+    --gdi-font: var(--archive-font);
+  }
+  .archive-browser > #nav { position: sticky; top: 0; z-index: 1000; }
+  .archive-browser > #content { padding-top: 0 !important; }
+  .archive-browser .gdi-nav {
+    position: static;
+    height: auto;
+    box-shadow: none;
+    border-bottom: 1px solid var(--archive-line);
+  }
+  .archive-browser :is(.gdi-nav-inner, .gdi-wrap, .gdi-viewer) {
+    width: min(var(--archive-width), calc(100% - 2 * var(--archive-gutter)));
+    max-width: none;
+    padding-inline: 0;
+  }
+  .archive-browser .gdi-nav-inner { gap: 12px; padding-block: 12px; }
+  .archive-browser .gdi-logo {
+    min-height: 44px;
+    min-width: 0;
+    font-weight: 650;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .archive-browser .gdi-logo > .bi-cloud-fill,
+  .archive-browser .gdi-nav-sep { display: none; }
+  .archive-browser .gdi-nav-search { min-width: 0; margin-inline-start: 12px; }
+  .archive-browser .gdi-search-form {
+    min-height: 44px;
+    background: var(--archive-bg);
+    border-color: var(--archive-line);
+    border-radius: 10px;
+  }
+  .archive-browser .gdi-search-form:focus-within { border-color: var(--archive-accent); }
+  .archive-browser .gdi-search-input::placeholder { color: var(--archive-muted); }
+  .archive-browser .gdi-search-btn { color: var(--archive-muted); }
+  .archive-browser .gdi-search-btn:hover { color: var(--archive-accent); }
+  .archive-browser .gdi-nav-actions { gap: 6px; }
+  .archive-browser .gdi-nav-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    border: 1px solid var(--archive-line);
+    background: var(--archive-bg);
+  }
+  .archive-browser :is(.gdi-nav-btn, .gdi-act-btn, .gdi-row, .gdi-bc a):focus-visible {
+    outline: 2px solid var(--archive-accent);
+    outline-offset: -2px;
+  }
+  .archive-browser .gdi-breadcrumb-wrap { padding: clamp(18px, 4vw, 34px) 0 8px; }
+  .archive-browser .gdi-bc {
+    gap: 4px;
+    min-width: 0;
+    padding: 12px 16px;
+    background: var(--archive-panel);
+    border: 1px solid var(--archive-line);
+    border-radius: 12px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .archive-browser .gdi-bc-cur { font-weight: 650; }
+  .archive-browser .gdi-panel { box-shadow: none; }
+  .archive-browser .gdi-toolbar { padding: 12px 16px; }
+  .archive-browser .gdi-filter-input {
+    min-height: 38px;
+    min-width: 0;
+    border-radius: 8px;
+  }
+  .archive-browser .gdi-list-header { padding: 8px 16px; }
+  .archive-browser .gdi-row { min-height: 56px; padding: 8px 16px; }
+  .archive-browser .gdi-row-name {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  .archive-browser .gdi-row-icon {
+    width: 34px;
+    height: 34px;
+    justify-content: center;
+    margin-inline-end: 8px;
+    border-radius: 8px;
+    background: var(--archive-bg);
+  }
+  .archive-browser .gdi-row-icon:has(.gdi-icon-folder) { background: var(--archive-folder); }
+  .archive-browser .gdi-col-name { padding-left: 46px; }
+  .archive-browser .gdi-row:focus-within .gdi-row-acts { opacity: 1; }
+  .archive-browser .gdi-search-header { padding-top: clamp(18px, 4vw, 34px); }
+
+  @media (max-width: 620px) {
+    .archive-browser .gdi-nav-inner { flex-wrap: wrap; gap: 8px; }
+    .archive-browser .gdi-logo { flex: 1; }
+    .archive-browser .gdi-nav-search { order: 1; flex: 1 0 100%; max-width: none; margin: 0; }
+    .archive-browser :is(.gdi-bc, .gdi-toolbar, .gdi-list-header, .gdi-row) { padding-inline: 10px; }
+  }
+`;
 
 // Safely embed any object as JSON inside a <script> tag.
 // JSON.stringify alone does not escape "</script>", which allows an attacker
 // to break out of the script block by including it in a user-controlled value.
 function htmlSafeJSON(obj) {
-  return JSON.stringify(obj).replace(/<\//g, '<\\/');
+  return JSON.stringify(obj).replace(/</g, '\\u003c');
 }
 
 function html(current_drive_order = 0, model = {}) {
+  const browserConfig = {
+    ...uiConfig,
+    logo_link_name: uiConfig.logo_image ? uiConfig.logo_link_name : escapeHomepageText(uiConfig.logo_link_name),
+  };
   return `<!DOCTYPE html>
-<html>
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
-  <title>${authConfig.siteName}</title>
+  <title>${escapeHomepageText(authConfig.siteName)}</title>
   <meta name="robots" content="noindex" />
   <link rel="icon" href="${uiConfig.favicon}">
   <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <link rel="stylesheet" href="${css_file}">
+  <style>${archivePalette}${archiveBrowserStyles}</style>
   <script>
-  window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
-  window.MODEL = JSON.parse('${htmlSafeJSON(model)}');
+  window.drive_names = ${htmlSafeJSON(authConfig.roots.map(it => it.name))};
+  window.MODEL = ${htmlSafeJSON(model)};
   window.current_drive_order = ${current_drive_order};
-  window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
-  window.player_config = JSON.parse('${htmlSafeJSON(player_config)}');
+  window.UI = ${htmlSafeJSON(browserConfig)};
+  window.player_config = ${htmlSafeJSON(player_config)};
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
   <script src="${app_js_file}"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js"></script>
 </head>
-<body>
+<body class="archive-browser">
 </body>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
   <script>
@@ -198,72 +351,271 @@ function html(current_drive_order = 0, model = {}) {
   </html>`;
 }
 
+function escapeHomepageText(value) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(value).replace(/[&<>"']/g, character => entities[character]);
+}
+
 const homepage = `<!DOCTYPE html>
-<html>
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>${authConfig.siteName}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHomepageText(authConfig.siteName)}</title>
   <meta name="robots" content="noindex">
-  <link rel="icon" href="${uiConfig.favicon}">
-  <script>try{document.documentElement.setAttribute('data-bs-theme',localStorage.getItem('gdi-theme')||'dark')}catch(_){}</script>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-  <link rel="stylesheet" href="${css_file}">
+  <link rel="icon" href="${escapeHomepageText(uiConfig.favicon)}">
   <script>
-    window.drive_names = JSON.parse('${htmlSafeJSON(authConfig.roots.map(it => it.name))}');
-    window.UI = JSON.parse('${htmlSafeJSON(uiConfig)}');
+    try {
+      if (localStorage.getItem('gdi-theme') === 'light') document.documentElement.dataset.bsTheme = 'light';
+    } catch (_) {}
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <style>
+${archivePalette}
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--archive-bg);
+      color: var(--archive-text);
+      font: 1rem/1.5 var(--archive-font);
+    }
+    a { color: inherit; }
+    button, input { font: inherit; }
+    :focus-visible { outline: 2px solid var(--archive-accent); outline-offset: 4px; }
+    .home-wrap { width: min(var(--archive-width), calc(100% - 2 * var(--archive-gutter))); margin-inline: auto; }
+    .home-top { background: var(--archive-surface); border-bottom: 1px solid var(--archive-line); }
+    .home-nav, .home-actions { display: flex; align-items: center; gap: 12px; }
+    .home-nav { justify-content: space-between; padding-block: 12px; }
+    .home-brand, .home-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      text-decoration: none;
+    }
+    .home-brand { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+    .home-brand img { display: block; max-width: min(180px, 100%); object-fit: contain; }
+    [data-bs-theme="light"] .home-brand img { filter: brightness(0); opacity: 0.82; }
+    .home-action {
+      justify-content: center;
+      padding: 0 12px;
+      color: var(--archive-muted);
+      background: var(--archive-bg);
+      border: 1px solid var(--archive-line);
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .home-action:hover { color: var(--archive-text); border-color: var(--archive-accent); }
+    main.home-wrap { flex: 1; padding-block: clamp(24px, 5vw, 56px); }
+    .home-hero {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      padding: clamp(22px, 6vw, 64px);
+      background: var(--archive-panel);
+      border: 1px solid var(--archive-line);
+      border-radius: 24px;
+    }
+    .home-hero h1 {
+      margin: 0 0 24px;
+      max-width: min(100%, 16ch);
+      font-size: clamp(2.15rem, 6vw, 4.4rem);
+      line-height: 1.05;
+      letter-spacing: -0.055em;
+      overflow-wrap: anywhere;
+    }
+    .home-hero-art {
+      position: absolute;
+      z-index: -1;
+      inset: 0 0 0 66%;
+      display: grid;
+      place-items: center;
+      color: var(--archive-accent);
+      background-image: radial-gradient(var(--archive-line) 1px, transparent 1px);
+      background-size: 16px 16px;
+      mask-image: linear-gradient(90deg, transparent, #000 30%);
+    }
+    .home-hero-art .home-folder { transform: scale(3.4) rotate(-8deg); opacity: 0.6; }
+    .home-search {
+      display: flex;
+      gap: 8px;
+      width: min(100%, 510px);
+      padding: 5px;
+      background: var(--archive-bg);
+      border: 1px solid var(--archive-line);
+      border-radius: 12px;
+    }
+    .home-search input {
+      flex: 1;
+      min-width: 0;
+      padding: 0 10px;
+      color: var(--archive-text);
+      background: transparent;
+      border: 0;
+      border-radius: 7px;
+    }
+    .home-search input::placeholder { color: var(--archive-muted); }
+    .home-search button {
+      min-height: 44px;
+      padding: 0 14px;
+      color: var(--archive-ink);
+      background: var(--archive-accent);
+      border: 0;
+      border-radius: 7px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .home-search button:hover:not(:disabled) { filter: brightness(0.9); }
+    .home-search button:disabled { opacity: 0.55; cursor: default; }
+    .home-drives { margin-top: clamp(24px, 5vw, 42px); }
+    .home-drives h2 { margin: 0 0 12px; font-size: 1.25rem; letter-spacing: -0.025em; }
+    .home-drive-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(255px, 100%), 1fr));
+      gap: 12px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .home-drive {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      height: 100%;
+      min-height: 82px;
+      padding: 14px;
+      background: var(--archive-surface);
+      border: 1px solid var(--archive-line);
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+    .home-drive:hover { border-color: var(--archive-accent); }
+    .home-drive-arrow { color: var(--archive-muted); font-size: 1.25rem; }
+    .home-drive:hover .home-drive-arrow { color: var(--archive-accent); }
+    .home-folder {
+      position: relative;
+      display: block;
+      width: 42px;
+      height: 31px;
+      margin-top: 6px;
+      background: var(--archive-folder);
+      color: var(--archive-accent);
+      border: 1px solid currentColor;
+      border-radius: 4px;
+    }
+    .home-folder::before {
+      position: absolute;
+      content: '';
+      top: -7px;
+      left: -1px;
+      width: 17px;
+      height: 7px;
+      background: var(--archive-folder);
+      border: 1px solid currentColor;
+      border-bottom: 0;
+      border-radius: 4px 4px 0 0;
+    }
+    .home-folder::after {
+      position: absolute;
+      content: '';
+      inset: auto 7px 6px auto;
+      width: 10px;
+      border-bottom: 1px solid currentColor;
+    }
+    .home-empty, .home-footer { color: var(--archive-muted); }
+    .home-footer { padding: 18px 0; border-top: 1px solid var(--archive-line); font-size: 0.875rem; }
+    .home-footer a:hover { color: var(--archive-accent); }
+    .home-visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    @media (max-width: 620px) {
+      .home-hero { border-radius: 16px; }
+      .home-hero-art { display: none; }
+      .home-actions { gap: 6px; }
+      .home-action { padding-inline: 8px; }
+    }
+  </style>
 </head>
 <body>
-  <nav class="gdi-nav">
-    <div class="gdi-nav-inner">
-      <a class="gdi-logo" href="/">
-        ${uiConfig.logo_image ? `<img src="${uiConfig.logo_link_name}" alt="${uiConfig.company_name}" height="30">` : `<i class="bi bi-cloud-fill"></i> ${uiConfig.logo_link_name}`}
+  <header class="home-top">
+    <nav class="home-wrap home-nav" aria-label="Site">
+      <a class="home-brand" href="/">
+        ${uiConfig.logo_image
+          ? `<img src="${escapeHomepageText(uiConfig.logo_link_name)}" alt="${escapeHomepageText(uiConfig.company_name)}" height="30">`
+          : escapeHomepageText(uiConfig.logo_link_name)}
       </a>
-      <div class="gdi-nav-sep"></div>
-      <div class="gdi-nav-search">
-        <form class="gdi-search-form" method="get" action="/0:search">
-          <input class="gdi-search-input" name="q" type="search" placeholder="Search files..." required>
-          <button class="gdi-search-btn" type="submit"><i class="bi bi-search"></i></button>
-        </form>
-      </div>
-      <div class="gdi-nav-actions">
-        <button id="theme-toggle" class="gdi-nav-btn" onclick="toggleThemeHP()" title="Toggle theme">
-          <i class="bi bi-moon-stars" id="theme-icon"></i>
+      <div class="home-actions">
+        <button id="theme-toggle" class="home-action" type="button">
+          <i class="bi bi-sun" id="theme-icon" aria-hidden="true"></i><span id="theme-label">Light mode</span>
         </button>
-        ${uiConfig.show_logout_button ? `<a class="gdi-nav-btn" href="/logout"><i class="bi bi-box-arrow-right"></i> Logout</a>` : ''}
+        ${uiConfig.show_logout_button ? '<a class="home-action" href="/logout">Logout</a>' : ''}
       </div>
+    </nav>
+  </header>
+
+  <main class="home-wrap">
+    <section class="home-hero" aria-labelledby="home-title">
+      <div class="home-hero-art" aria-hidden="true"><span class="home-folder"></span></div>
+      <h1 id="home-title">${escapeHomepageText(authConfig.siteName)}</h1>
+      <form class="home-search" role="search" method="get" action="/0:search">
+        <label class="home-visually-hidden" for="home-query">Search files</label>
+        <input id="home-query" name="q" type="search" placeholder="Search files…" required${authConfig.roots.length ? '' : ' disabled'}>
+        <button type="submit"${authConfig.roots.length ? '' : ' disabled'}>Search</button>
+      </form>
+    </section>
+
+    <section class="home-drives" aria-labelledby="home-drives-title">
+      <h2 id="home-drives-title">Drives</h2>
+      ${authConfig.roots.length ? `<ul class="home-drive-list" role="list">
+        ${authConfig.roots.map((drive, index) => `<li>
+          <a class="home-drive" href="/${index}:/">
+            <span class="home-folder" aria-hidden="true"></span>
+            <span>${escapeHomepageText(drive.name)}</span>
+            <span class="home-drive-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>`).join('')}
+      </ul>` : '<p class="home-empty">No drives configured.</p>'}
+    </section>
+  </main>
+
+  ${uiConfig.hide_footer ? '' : `<footer class="home-footer">
+    <div class="home-wrap">
+      ${uiConfig.credit ? '<span>Redesigned by <a href="https://www.npmjs.com/package/@googledrive/index" target="_blank" rel="noopener noreferrer">TheFirstSpeedster</a></span> &middot; ' : ''}
+      <span>&copy; ${escapeHomepageText(uiConfig.copyright_year)} <a href="${escapeHomepageText(uiConfig.company_link)}" target="_blank" rel="noopener noreferrer">${escapeHomepageText(uiConfig.company_name)}</a></span>
     </div>
-  </nav>
+  </footer>`}
 
-  <div id="content" style="padding-top:54px;">
-    <div class="gdi-wrap">
-      <div class="gdi-drives-header">${authConfig.siteName}</div>
-      <div id="list" class="gdi-drives-grid"></div>
-      <div id="count" style="display:none;"></div>
-    </div>
-  </div>
-
-  <footer class="gdi-footer"${uiConfig.hide_footer ? ' style="display:none;"' : ''}>
-    ${uiConfig.credit ? `<span>Redesigned by <a href="https://www.npmjs.com/package/@googledrive/index" target="_blank">TheFirstSpeedster</a></span> &middot; ` : ''}
-    <span>&copy; ${uiConfig.copyright_year} <a href="${uiConfig.company_link}" target="_blank">${uiConfig.company_name}</a></span>
-  </footer>
-
-  <script src="${homepage_js_file}"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
   <script>
-    function toggleThemeHP() {
-      const cur = document.documentElement.getAttribute('data-bs-theme') || 'dark';
-      const next = cur === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('gdi-theme', next);
-      document.documentElement.setAttribute('data-bs-theme', next);
-      const icon = document.getElementById('theme-icon');
-      if (icon) icon.className = next === 'dark' ? 'bi bi-moon-stars' : 'bi bi-sun';
+    const root = document.documentElement;
+    const themeIcon = document.getElementById('theme-icon');
+    const themeLabel = document.getElementById('theme-label');
+
+    function updateThemeButton() {
+      const dark = root.dataset.bsTheme === 'dark';
+      themeIcon.className = dark ? 'bi bi-sun' : 'bi bi-moon-stars';
+      themeLabel.textContent = dark ? 'Light mode' : 'Dark mode';
     }
-    // Apply icon on load
-    (function(){ const t=localStorage.getItem('gdi-theme')||'dark'; const i=document.getElementById('theme-icon'); if(i) i.className = t==='dark'?'bi bi-moon-stars':'bi bi-sun'; })();
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const next = root.dataset.bsTheme === 'dark' ? 'light' : 'dark';
+      root.dataset.bsTheme = next;
+      try { localStorage.setItem('gdi-theme', next); } catch (_) {}
+      updateThemeButton();
+    });
+    updateThemeButton();
   </script>
 </body>
 </html>`;
